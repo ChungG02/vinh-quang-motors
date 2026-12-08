@@ -12,41 +12,43 @@ type PageDetailVariant = "default" | "landing";
 type FormKind = "appointment" | "question";
 
 interface Labels {
-	breadcrumbs: string;
-	inThisPage: string;
-	tocLabel: string;
+  breadcrumbs: string;
+  inThisPage: string;
+  tocLabel: string;
 }
 
 interface Props {
-	title: string;
-	excerpt?: string | null;
-	titleEdit?: HTMLAttributes<"h1">;
-	summaryEdit?: HTMLAttributes<"p">;
-	featuredImage?: MediaValue | string | null;
-	featuredImageEdit?: HTMLAttributes<"div">;
-	content?: PortableTextBlock[];
-	contentEdit?: HTMLAttributes<"div">;
-	layout?: readonly PageLayoutBlock[];
-	variant?: PageDetailVariant;
-	formKind?: FormKind | null;
-	breadcrumbs?: readonly BreadcrumbItemData[];
-	labels: Labels;
+  title: string;
+  excerpt?: string | null;
+  titleEdit?: HTMLAttributes<"h1">;
+  summaryEdit?: HTMLAttributes<"p">;
+  featuredImage?: MediaValue | string | null;
+  featuredImageEdit?: HTMLAttributes<"div">;
+  content?: PortableTextBlock[];
+  contentEdit?: HTMLAttributes<"div">;
+  layout?: readonly PageLayoutBlock[];
+  variant?: PageDetailVariant;
+  isWarranty?: boolean;
+  formKind?: FormKind | null;
+  breadcrumbs?: readonly BreadcrumbItemData[];
+  labels: Labels;
 }
 
 const {
-	title,
-	excerpt,
-	titleEdit = {},
-	summaryEdit = {},
-	featuredImage,
-	featuredImageEdit = {},
-	content = [],
-	contentEdit = {},
-	layout = [],
-	variant = "default",
-	formKind = null,
-	breadcrumbs = [],
-	labels,
+  title,
+  excerpt,
+  titleEdit = {},
+  summaryEdit = {},
+  featuredImage,
+  featuredImageEdit = {},
+  content = [],
+  contentEdit = {},
+  layout = [],
+  variant = "default",
+  isWarranty = false,
+  formKind = null,
+  breadcrumbs = [],
+  labels,
 } = Astro.props;
 
 const blocks = [...layout];
@@ -56,112 +58,391 @@ const isLanding = variant === "landing" && blocks.length > 0;
 ---
 
 {
-	isLanding ? (
-		<>
-			{!hasHeroBlock && (
-				<section class="page-hero">
-					<div class="page-hero__media" {...featuredImageEdit}>{featuredImage && <Image image={featuredImage} />}</div>
-					<Container width="wide" class="page-hero__inner">
-						<Breadcrumbs label={labels.breadcrumbs} items={breadcrumbs} />
-						<h1 {...titleEdit}>{title}</h1>
-						{excerpt && <p {...summaryEdit}>{excerpt}</p>}
-					</Container>
-				</section>
-			)}
-			<PageBlocks value={blocks} />
-		</>
-	) : (
-		<article class="vq-page-detail">
-			<section class="page-hero">
-				<div class="page-hero__media" {...featuredImageEdit}>{featuredImage && <Image image={featuredImage} />}</div>
-				<Container width="wide" class="page-hero__inner">
-					<Breadcrumbs label={labels.breadcrumbs} items={breadcrumbs} />
-					<p class="eyebrow">{breadcrumbs.at(-2)?.label ?? title}</p>
-					<h1 {...titleEdit}>{title}</h1>
-					{excerpt && <p class="page-hero__summary" {...summaryEdit}>{excerpt}</p>}
-				</Container>
-			</section>
+  isLanding ? (
+    <>
+      {!hasHeroBlock && (
+        <section class="page-hero">
+          <div class="page-hero__media" {...featuredImageEdit}>
+            {featuredImage && <Image image={featuredImage} />}
+          </div>
+          <Container width="wide" class="page-hero__inner">
+            <Breadcrumbs label={labels.breadcrumbs} items={breadcrumbs} />
+            <h1 {...titleEdit}>{title}</h1>
+            {excerpt && <p {...summaryEdit}>{excerpt}</p>}
+          </Container>
+        </section>
+      )}
+      <PageBlocks value={blocks} />
+    </>
+  ) : (
+    <article
+      class:list={["vq-page-detail", isWarranty && "vq-page-detail--warranty"]}
+    >
+      <section class="page-hero">
+        <div class="page-hero__media" {...featuredImageEdit}>
+          {featuredImage && <Image image={featuredImage} />}
+        </div>
+        <Container width="wide" class="page-hero__inner">
+          <Breadcrumbs label={labels.breadcrumbs} items={breadcrumbs} />
+          <p class="eyebrow">{breadcrumbs.at(-2)?.label ?? title}</p>
+          <h1 {...titleEdit}>{title}</h1>
+          {excerpt && (
+            <p class="page-hero__summary" {...summaryEdit}>
+              {excerpt}
+            </p>
+          )}
+        </Container>
+      </section>
 
-			{(hasContent || formKind) && (
-				<Section space="lg" class="page-content-section">
-					<Container width="wide">
-						<Rail side="end" width="lg" gap="lg" align="start">
-							<Stack gap="lg" class="page-content-main">
-								{hasContent && <Prose id="page-content" data-toc-content content={content} scale="large" {...contentEdit} />}
+      {(hasContent || formKind) && (
+        <Section space="lg" class="page-content-section">
+          <Container width="wide">
+            <Rail side="end" width="lg" gap="lg" align="start">
+              <Stack gap="lg" class="page-content-main">
+                {hasContent && (
+                  <Prose
+                    id="page-content"
+                    data-toc-content
+                    content={content}
+                    scale="large"
+                    {...contentEdit}
+                  />
+                )}
 
-								{formKind && (
-									<form class="vq-form" data-client-form data-form-kind={formKind}>
-										<h2>{formKind === "appointment" ? "Thông tin đặt lịch" : "Thông tin câu hỏi"}</h2>
-										<p>Biểu mẫu kiểm tra thông tin ngay trên trình duyệt và chưa gửi dữ liệu tới hệ thống.</p>
-										<div class="vq-form__grid">
-											<label>Họ và tên<input name="name" autocomplete="name" required /></label>
-											<label>Số điện thoại<input name="phone" type="tel" autocomplete="tel" required /></label>
-											<label>Nhãn hiệu / dòng xe<input name="vehicle" required /></label>
-											{formKind === "appointment" && <label>Ngày dự kiến<input name="date" type="date" required /></label>}
-										</div>
-										<label>Nội dung<textarea name="message" rows="6" required></textarea></label>
-										<label class="vq-form__consent"><input type="checkbox" required /> Tôi đồng ý để Vinh Quang liên hệ lại theo thông tin đã nhập.</label>
-										<button class="button button--primary" type="submit">Kiểm tra thông tin</button>
-										<p class="vq-form__status" data-form-status hidden></p>
-									</form>
-								)}
-							</Stack>
+                {formKind && (
+                  <form
+                    class="vq-form"
+                    data-client-form
+                    data-form-kind={formKind}
+                  >
+                    <h2>
+                      {formKind === "appointment"
+                        ? "Thông tin đặt lịch"
+                        : "Thông tin câu hỏi"}
+                    </h2>
+                    <p>
+                      Biểu mẫu kiểm tra thông tin ngay trên trình duyệt và chưa
+                      gửi dữ liệu tới hệ thống.
+                    </p>
+                    <div class="vq-form__grid">
+                      <label>
+                        Họ và tên
+                        <input name="name" autocomplete="name" required />
+                      </label>
+                      <label>
+                        Số điện thoại
+                        <input
+                          name="phone"
+                          type="tel"
+                          autocomplete="tel"
+                          required
+                        />
+                      </label>
+                      <label>
+                        Nhãn hiệu / dòng xe
+                        <input name="vehicle" required />
+                      </label>
+                      {formKind === "appointment" && (
+                        <label>
+                          Ngày dự kiến
+                          <input name="date" type="date" required />
+                        </label>
+                      )}
+                    </div>
+                    <label>
+                      Nội dung
+                      <textarea name="message" rows="6" required />
+                    </label>
+                    <label class="vq-form__consent">
+                      <input type="checkbox" required /> Tôi đồng ý để Vinh
+                      Quang liên hệ lại theo thông tin đã nhập.
+                    </label>
+                    <button class="button button--primary" type="submit">
+                      Kiểm tra thông tin
+                    </button>
+                    <p class="vq-form__status" data-form-status hidden />
+                  </form>
+                )}
+              </Stack>
 
-							<Sticky slot="rail" class="page-sidebar">
-								<Toc target="#page-content" title={labels.inThisPage} ariaLabel={labels.tocLabel} />
-								<div class="sidebar-note"><strong>{title}</strong>{excerpt && <p>{excerpt}</p>}</div>
-							</Sticky>
-						</Rail>
-					</Container>
-				</Section>
-			)}
-		</article>
-	)
+              <Sticky slot="rail" class="page-sidebar">
+                <Toc
+                  target="#page-content"
+                  title={labels.inThisPage}
+                  ariaLabel={labels.tocLabel}
+                />
+                <div class="sidebar-note">
+                  <strong>{title}</strong>
+                  {excerpt && <p>{excerpt}</p>}
+                </div>
+              </Sticky>
+            </Rail>
+          </Container>
+        </Section>
+      )}
+    </article>
+  )
 }
 
 <script>
-	document.querySelectorAll<HTMLFormElement>("[data-client-form]").forEach((form) => {
-		const status = form.querySelector<HTMLElement>("[data-form-status]");
-		const date = form.querySelector<HTMLInputElement>('input[type="date"]');
-		if (date) date.min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-		form.addEventListener("submit", (event) => {
-			event.preventDefault();
-			if (!form.reportValidity() || !status) return;
-			status.hidden = false;
-			status.textContent = "Thông tin đã hợp lệ. Biểu mẫu hiện chưa kết nối chức năng gửi dữ liệu.";
-		});
-	});
+  document
+    .querySelectorAll<HTMLFormElement>("[data-client-form]")
+    .forEach((form) => {
+      const status = form.querySelector<HTMLElement>("[data-form-status]");
+      const date = form.querySelector<HTMLInputElement>('input[type="date"]');
+      if (date)
+        date.min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+          .toISOString()
+          .slice(0, 10);
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!form.reportValidity() || !status) return;
+        status.hidden = false;
+        status.textContent =
+          "Thông tin đã hợp lệ. Biểu mẫu hiện chưa kết nối chức năng gửi dữ liệu.";
+      });
+    });
 </script>
 
 <style>
-	.page-hero { position: relative; min-height: 14.5rem; display: flex; overflow: hidden; color: #fff; background: var(--vq-coal); }
-	.page-hero::after { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg,#111922 0%,#111922f2 45%,#111922b5 70%,#11192280); }
-	.page-hero__media { position: absolute; top: 0; right: 0; bottom: 0; width: 58%; }
-	.page-hero__media :global(img) { width: 100%; height: 100%; object-fit: cover; opacity: .54; filter: saturate(.75); }
-	.page-hero__inner { position: relative; z-index: 2; display: flex; justify-content: center; flex-direction: column; padding-block: 2.9rem; }
-	.page-hero :global(.breadcrumbs) { margin-bottom: .85rem; color: #bcc7cd; }
-	.page-hero h1 { max-width: 55rem; margin: .65rem 0 .7rem; font-size: clamp(2.15rem,3.6vw,3.2rem); font-weight: 900; }
-	.page-hero__summary { max-width: 48rem; margin: 0; color: #d6dde1; font-size: .85rem; line-height: 1.8; }
-	.page-content-section { background: #fff; }
-	.page-content-main :global(.prose) { max-width: 100%; color: var(--vq-ink); font-size: .9rem; line-height: 1.85; overflow-wrap: anywhere; }
-	.page-content-main :global(.prose h2) { margin: 2.1rem 0 .85rem; font-size: clamp(1.5rem,2.2vw,2rem); line-height: 1.25; text-transform: none; }
-	.page-content-main :global(.prose h3) { margin-top: 1.6rem; font-size: 1.25rem; line-height: 1.35; text-transform: none; }
-	.page-content-main :global(.prose p),.page-content-main :global(.prose li) { max-width: 52rem; }
-	.page-content-main :global(.prose li + li) { margin-top: .55rem; }
-	.page-content-main :global(.prose blockquote) { margin: 0 0 2rem; padding: 1.15rem 1.35rem; color: #33414b; background: var(--vq-soft); border-left: 4px solid var(--vq-red); }
-	.page-content-main :global(.prose img) { width: 100%; max-height: 38rem; object-fit: contain; background: var(--vq-soft); border-radius: 0; }
-	.page-sidebar { --sticky-offset: calc(var(--nav-height) + 1.5rem); }
-	.page-sidebar :global(.toc),.sidebar-note { padding: 1.25rem; background: var(--vq-soft); border: 1px solid var(--vq-line); }
-	.sidebar-note { margin-top: .9rem; }
-	.sidebar-note strong { font-size: .85rem; }
-	.sidebar-note p { margin: .65rem 0 0; color: var(--vq-muted); font-size: .7rem; line-height: 1.7; }
-	.vq-form { padding: clamp(1.25rem,3vw,2rem); background: var(--vq-soft); border: 1px solid var(--vq-line); }
-	.vq-form h2 { margin: 0 0 .4rem; font-size: 1.6rem; }.vq-form>p{color:var(--vq-muted);font-size:.75rem}
-	.vq-form__grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
-	.vq-form label { display: flex; flex-direction: column; gap: .4rem; margin-bottom: 1rem; font-size: .72rem; font-weight: 700; }
-	.vq-form :is(input,textarea) { width: 100%; padding: .75rem .85rem; color: var(--vq-ink); background: #fff; border: 1px solid #cfd5d8; }
-	.vq-form__consent { align-items: flex-start; flex-direction: row!important; font-weight: 500!important; }.vq-form__consent input{width:auto;margin-top:.3rem}
-	.vq-form__status { margin: 1rem 0 0!important; padding: .8rem; color: #185b37!important; background: #e7f5ec; }
-	@media(max-width:56.25rem){.page-hero__media{width:100%;opacity:.35}.page-sidebar{position:static}.page-content-section :global(.rail){grid-template-columns:1fr}}
-	@media(max-width:37.5rem){.page-hero{min-height:0}.page-hero__inner{padding-block:2rem}.page-hero h1{font-size:2.25rem}.page-content-main :global(.prose){font-size:.86rem;line-height:1.78}.page-content-main :global(.prose h2){font-size:1.45rem}.vq-form__grid{grid-template-columns:1fr}}
+  .page-hero {
+    position: relative;
+    min-height: 14.5rem;
+    display: flex;
+    overflow: hidden;
+    color: #fff;
+    background: var(--vq-coal);
+  }
+  .page-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      90deg,
+      #111922 0%,
+      #111922f2 45%,
+      #111922b5 70%,
+      #11192280
+    );
+  }
+  .page-hero__media {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 58%;
+  }
+  .page-hero__media :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.54;
+    filter: saturate(0.75);
+  }
+  .page-hero__inner {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    flex-direction: column;
+    padding-block: 2.9rem;
+  }
+  .page-hero :global(.breadcrumbs) {
+    margin-bottom: 0.85rem;
+    color: #bcc7cd;
+  }
+  .page-hero h1 {
+    max-width: 55rem;
+    margin: 0.65rem 0 0.7rem;
+    font-size: clamp(2.15rem, 3.6vw, 3.2rem);
+    font-weight: 900;
+  }
+  .page-hero__summary {
+    max-width: 48rem;
+    margin: 0;
+    color: #d6dde1;
+    font-size: 0.85rem;
+    line-height: 1.8;
+  }
+  .page-content-section {
+    background: #fff;
+  }
+  .page-content-main :global(.prose) {
+    max-width: 100%;
+    color: var(--vq-ink);
+    font-size: 0.9rem;
+    line-height: 1.85;
+    overflow-wrap: anywhere;
+  }
+  .page-content-main :global(.prose h2) {
+    margin: 2.1rem 0 0.85rem;
+    font-size: clamp(1.5rem, 2.2vw, 2rem);
+    line-height: 1.25;
+    text-transform: none;
+  }
+  .page-content-main :global(.prose h3) {
+    margin-top: 1.6rem;
+    font-size: 1.25rem;
+    line-height: 1.35;
+    text-transform: none;
+  }
+  .page-content-main :global(.prose p),
+  .page-content-main :global(.prose li) {
+    max-width: 52rem;
+  }
+  .page-content-main :global(.prose li + li) {
+    margin-top: 0.55rem;
+  }
+  .page-content-main :global(.prose blockquote) {
+    margin: 0 0 2rem;
+    padding: 1.15rem 1.35rem;
+    color: #33414b;
+    background: var(--vq-soft);
+    border-left: 4px solid var(--vq-red);
+  }
+  .page-content-main :global(.prose img) {
+    width: 100%;
+    max-height: 38rem;
+    object-fit: contain;
+    background: var(--vq-soft);
+    border-radius: 0;
+  }
+  .page-sidebar {
+    --sticky-offset: calc(var(--nav-height) + 1.5rem);
+  }
+  .page-sidebar :global(.toc),
+  .sidebar-note {
+    padding: 1.25rem;
+    background: var(--vq-soft);
+    border: 1px solid var(--vq-line);
+  }
+  .sidebar-note {
+    margin-top: 0.9rem;
+  }
+  .sidebar-note strong {
+    font-size: 0.85rem;
+  }
+  .sidebar-note p {
+    margin: 0.65rem 0 0;
+    color: var(--vq-muted);
+    font-size: 0.7rem;
+    line-height: 1.7;
+  }
+  .vq-form {
+    padding: clamp(1.25rem, 3vw, 2rem);
+    background: var(--vq-soft);
+    border: 1px solid var(--vq-line);
+  }
+  .vq-form h2 {
+    margin: 0 0 0.4rem;
+    font-size: 1.6rem;
+  }
+  .vq-form > p {
+    color: var(--vq-muted);
+    font-size: 0.75rem;
+  }
+  .vq-form__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  .vq-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin-bottom: 1rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .vq-form :is(input, textarea) {
+    width: 100%;
+    padding: 0.75rem 0.85rem;
+    color: var(--vq-ink);
+    background: #fff;
+    border: 1px solid #cfd5d8;
+  }
+  .vq-form__consent {
+    align-items: flex-start;
+    flex-direction: row !important;
+    font-weight: 500 !important;
+  }
+  .vq-form__consent input {
+    width: auto;
+    margin-top: 0.3rem;
+  }
+  .vq-form__status {
+    margin: 1rem 0 0 !important;
+    padding: 0.8rem;
+    color: #185b37 !important;
+    background: #e7f5ec;
+  }
+  @media (max-width: 56.25rem) {
+    .page-hero__media {
+      width: 100%;
+      opacity: 0.35;
+    }
+    .page-sidebar {
+      position: static;
+    }
+    .page-content-section :global(.rail) {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 37.5rem) {
+    .page-hero {
+      min-height: 0;
+    }
+    .page-hero__inner {
+      padding-block: 2rem;
+    }
+    .page-hero h1 {
+      font-size: 2.25rem;
+    }
+    .page-content-main :global(.prose) {
+      font-size: 0.86rem;
+      line-height: 1.78;
+    }
+    .page-content-main :global(.prose h2) {
+      font-size: 1.45rem;
+    }
+    .vq-form__grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  /* PAT UI-009: readable warranty sections; existing policy text unchanged. */
+  .vq-page-detail--warranty .page-content-main :global(.prose) {
+    font-size: 1rem;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+  }
+  .vq-page-detail--warranty .page-content-main :global(.prose h2) {
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--vq-line);
+    margin: 2rem 0 0.9rem;
+    font-size: clamp(1.375rem, 2.2vw, 1.875rem);
+    line-height: 1.35;
+  }
+  .vq-page-detail--warranty .page-content-main :global(.prose ul) {
+    padding-inline-start: 1.4rem;
+    margin: 1rem 0 1.5rem;
+  }
+  .vq-page-detail--warranty .page-content-main :global(.prose li) {
+    padding-inline-start: 0.25rem;
+  }
+  .vq-page-detail--warranty .page-content-main :global(.prose li + li) {
+    margin-top: 0.65rem;
+  }
+  @media (max-width: 37.5rem) {
+    .vq-page-detail--warranty .page-content-main :global(.prose) {
+      font-size: 1rem;
+      line-height: 1.75;
+    }
+    .vq-page-detail--warranty .page-content-main :global(.prose blockquote) {
+      padding: 1rem;
+    }
+    .vq-page-detail--warranty .page-content-main :global(.prose h2) {
+      font-size: 1.375rem;
+    }
+  }
 </style>

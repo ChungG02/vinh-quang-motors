@@ -3,10 +3,10 @@ import type { HTMLAttributes } from "astro/types";
 import type { MediaValue, PortableTextBlock } from "emdash";
 import { Image } from "emdash/ui";
 import {
-	ContentGallery,
-	Prose,
-	type ContentGalleryItem,
-	type TermListItem,
+  ContentGallery,
+  Prose,
+  type ContentGalleryItem,
+  type TermListItem,
 } from "@components/content";
 import { Lightbox } from "@components/media";
 import { Breadcrumbs, type BreadcrumbItemData } from "@components/navigation";
@@ -14,460 +14,507 @@ import { ProductMeta, type ProductAttribute } from "@components/product";
 import { Container, Section } from "@structure";
 
 interface Labels {
-	breadcrumbs: string;
-	eyebrow: string;
-	type: string;
-	tags: string;
-	imageViewer: string;
-	openLargeImage: (title: string) => string;
-	lightboxClose: string;
-	lightboxPrevious: string;
-	lightboxNext: string;
-	inThisProduct: string;
-	viewAll: string;
-	galleryTitle: string;
-	consultParts: string;
+  breadcrumbs: string;
+  eyebrow: string;
+  type: string;
+  tags: string;
+  imageViewer: string;
+  openLargeImage: (title: string) => string;
+  lightboxClose: string;
+  lightboxPrevious: string;
+  lightboxNext: string;
+  inThisProduct: string;
+  viewAll: string;
+  galleryTitle: string;
+  consultParts: string;
 }
 
 interface Props {
-	title: string;
-	excerpt?: string | null;
-	heroSummary: string;
-	titleEdit?: HTMLAttributes<"h2">;
-	summaryEdit?: HTMLAttributes<"p">;
-	featuredImage?: MediaValue | string | null;
-	featuredImageEdit?: HTMLAttributes<"div">;
-	featuredImageUrl?: string | null;
-	description?: PortableTextBlock[];
-	descriptionEdit?: HTMLAttributes<"div">;
-	galleryItems?: readonly ContentGalleryItem[];
-	galleryEdit?: HTMLAttributes<"div">;
-	breadcrumbs?: readonly BreadcrumbItemData[];
-	types?: readonly TermListItem[];
-	tags?: readonly TermListItem[];
-	attributes?: readonly ProductAttribute[];
-	productsIndexHref: string;
-	contactHref?: string;
-	labels: Labels;
+  title: string;
+  excerpt?: string | null;
+  heroSummary: string;
+  titleEdit?: HTMLAttributes<"h1">;
+  summaryEdit?: HTMLAttributes<"p">;
+  featuredImage?: MediaValue | string | null;
+  featuredImageEdit?: HTMLAttributes<"div">;
+  featuredImageUrl?: string | null;
+  description?: PortableTextBlock[];
+  descriptionEdit?: HTMLAttributes<"div">;
+  galleryItems?: readonly ContentGalleryItem[];
+  galleryEdit?: HTMLAttributes<"div">;
+  breadcrumbs?: readonly BreadcrumbItemData[];
+  types?: readonly TermListItem[];
+  tags?: readonly TermListItem[];
+  attributes?: readonly ProductAttribute[];
+  productsIndexHref: string;
+  contactHref?: string;
+  labels: Labels;
 }
 
 const {
-	title,
-	excerpt,
-	heroSummary,
-	titleEdit = {},
-	summaryEdit = {},
-	featuredImage,
-	featuredImageEdit = {},
-	featuredImageUrl,
-	description = [],
-	descriptionEdit = {},
-	galleryItems = [],
-	galleryEdit = {},
-	breadcrumbs = [],
-	types = [],
-	tags = [],
-	attributes = [],
-	productsIndexHref,
-	contactHref,
-	labels,
+  title,
+  excerpt,
+  heroSummary,
+  titleEdit = {},
+  summaryEdit = {},
+  featuredImage,
+  featuredImageEdit = {},
+  featuredImageUrl,
+  description = [],
+  descriptionEdit = {},
+  galleryItems = [],
+  galleryEdit = {},
+  breadcrumbs = [],
+  types = [],
+  tags = [],
+  attributes = [],
+  productsIndexHref,
+  contactHref,
+  labels,
 } = Astro.props;
 
 const hasDescription = description.length > 0;
 ---
 
 <article class="product-detail">
-	<section class="product-detail__hero">
-		{
-			featuredImage && (
-				<div class="product-detail__hero-media" aria-hidden="true">
-					<Image image={featuredImage} />
-				</div>
-			)
-		}
-		<Container width="wide" class="product-detail__hero-inner">
-			<Breadcrumbs label={labels.breadcrumbs} items={breadcrumbs} />
-			<h1>{title}</h1>
-			<p>{heroSummary}</p>
-		</Container>
-	</section>
+  <section class="product-detail__hero">
+    {
+      featuredImage && (
+        <div class="product-detail__hero-media" aria-hidden="true">
+          <Image image={featuredImage} />
+        </div>
+      )
+    }
+    <Container width="wide" class="product-detail__hero-inner">
+      <Breadcrumbs label={labels.breadcrumbs} items={breadcrumbs} />
+      <h1 {...titleEdit}>{title}</h1>
+      <p>{heroSummary}</p>
+    </Container>
+  </section>
 
-	<Section space="lg" class="product-detail__showcase">
-		<Container width="wide" class="product-detail__showcase-inner">
-			<div class="product-detail__media" {...featuredImageEdit}>
-				{
-					featuredImage ? (
-						featuredImageUrl ? (
-							<Lightbox
-								ariaLabel={labels.imageViewer}
-								closeLabel={labels.lightboxClose}
-								previousLabel={labels.lightboxPrevious}
-								nextLabel={labels.lightboxNext}
-							>
-								<a
-									class="product-detail__media-link"
-									href={featuredImageUrl}
-									data-lightbox-item
-									data-lightbox-alt={title}
-									aria-label={labels.openLargeImage(title)}
-								>
-									<Image image={featuredImage} />
-								</a>
-							</Lightbox>
-						) : (
-							<Image image={featuredImage} />
-						)
-					) : (
-						<div class="product-detail__media-placeholder" aria-hidden="true"></div>
-					)
-				}
-			</div>
+  <Section space="lg" class="product-detail__showcase">
+    <Container width="wide" class="product-detail__showcase-inner">
+      <div class="product-detail__media" {...featuredImageEdit}>
+        {
+          featuredImage ? (
+            featuredImageUrl ? (
+              <Lightbox
+                ariaLabel={labels.imageViewer}
+                closeLabel={labels.lightboxClose}
+                previousLabel={labels.lightboxPrevious}
+                nextLabel={labels.lightboxNext}
+              >
+                <a
+                  class="product-detail__media-link"
+                  href={featuredImageUrl}
+                  data-lightbox-item
+                  data-lightbox-alt={title}
+                  aria-label={labels.openLargeImage(title)}
+                >
+                  <Image image={featuredImage} />
+                </a>
+              </Lightbox>
+            ) : (
+              <Image image={featuredImage} />
+            )
+          ) : (
+            <div class="product-detail__media-placeholder" aria-hidden="true" />
+          )
+        }
+      </div>
 
-			<div class="product-detail__summary">
-				<p class="eyebrow">{labels.eyebrow}</p>
-				<h2 {...titleEdit}>{title}</h2>
-				{excerpt && <p class="product-detail__excerpt" {...summaryEdit}>{excerpt}</p>}
+      <div class="product-detail__summary">
+        <h2>{labels.eyebrow}</h2>
+        {
+          excerpt && (
+            <p class="product-detail__excerpt" {...summaryEdit}>
+              {excerpt}
+            </p>
+          )
+        }
 
-				<ProductMeta
-					class="product-detail__meta"
-					sections={["attributes", "types", "tags"]}
-					{attributes}
-					{types}
-					{tags}
-					variant="default"
-					showLabels={true}
-					termVariant="plain"
-					typesLabel={labels.type}
-					tagsLabel={labels.tags}
-				/>
+        <ProductMeta
+          class="product-detail__meta"
+          sections={["attributes", "types", "tags"]}
+          {attributes}
+          {types}
+          {tags}
+          variant="default"
+          showLabels={true}
+          termVariant="plain"
+          typesLabel={labels.type}
+          tagsLabel={labels.tags}
+        />
 
-				<div class="product-detail__actions">
-					{contactHref && <a class="button button--primary" href={contactHref}>{labels.consultParts} <span aria-hidden="true">↗</span></a>}
-					<a class="button button--outline" href={productsIndexHref}>{labels.viewAll} <span aria-hidden="true">↗</span></a>
-				</div>
-			</div>
-		</Container>
-	</Section>
+        <div class="product-detail__actions">
+          {
+            contactHref && (
+              <a class="button button--primary" href={contactHref}>
+                {labels.consultParts} <span aria-hidden="true">↗</span>
+              </a>
+            )
+          }
+          <a class="button button--outline" href={productsIndexHref}
+            >{labels.viewAll} <span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </div>
+    </Container>
+  </Section>
 
-	{
-		hasDescription && (
-			<Section space="lg" id="product-content" class="product-detail__content-section">
-				<Container width="content" class="product-detail__content">
-					<header class="product-detail__content-heading">
-						<p class="eyebrow">{labels.inThisProduct}</p>
-						<h2>{labels.inThisProduct}</h2>
-					</header>
-					<Prose
-						class="product-detail__prose"
-						content={description}
-						scale="base"
-						{...descriptionEdit}
-					/>
-				</Container>
-			</Section>
-		)
-	}
+  {
+    hasDescription && (
+      <Section
+        space="lg"
+        id="product-content"
+        class="product-detail__content-section"
+      >
+        <Container width="content" class="product-detail__content">
+          <header class="product-detail__content-heading">
+            <h2>{labels.inThisProduct}</h2>
+          </header>
+          <Prose
+            class="product-detail__prose"
+            content={description}
+            scale="base"
+            {...descriptionEdit}
+          />
+        </Container>
+      </Section>
+    )
+  }
 
-	{
-		galleryItems.length > 0 && (
-			<Section space="lg" class="product-detail__gallery">
-				<Container width="wide">
-					<div {...galleryEdit}>
-						<ContentGallery
-							items={[...galleryItems]}
-							layout="masonry"
-							columns={3}
-							gap="sm"
-							title={labels.galleryTitle}
-						/>
-					</div>
-				</Container>
-			</Section>
-		)
-	}
+  {
+    galleryItems.length > 0 && (
+      <Section space="lg" class="product-detail__gallery">
+        <Container width="wide">
+          <div {...galleryEdit}>
+            <ContentGallery
+              items={[...galleryItems]}
+              layout="masonry"
+              columns={3}
+              gap="sm"
+              title={labels.galleryTitle}
+            />
+          </div>
+        </Container>
+      </Section>
+    )
+  }
 </article>
 
 <style>
-	.product-detail {
-		border-bottom: 1px solid var(--vq-line);
-	}
+  .product-detail {
+    border-bottom: 1px solid var(--vq-line);
+  }
 
-	.product-detail__hero {
-		position: relative;
-		min-height: 15.3125rem;
-		overflow: hidden;
-		color: #fff;
-		background: var(--vq-coal);
-	}
+  .product-detail__hero {
+    position: relative;
+    min-height: 15.3125rem;
+    overflow: hidden;
+    color: #fff;
+    background: var(--vq-coal);
+  }
 
-	.product-detail__hero-media {
-		position: absolute;
-		inset: 0 0 0 auto;
-		width: 45%;
-		opacity: .16;
-		-webkit-mask-image: linear-gradient(90deg, transparent, #000);
-		mask-image: linear-gradient(90deg, transparent, #000);
-	}
+  .product-detail__hero-media {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 45%;
+    opacity: 0.16;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000);
+    mask-image: linear-gradient(90deg, transparent, #000);
+  }
 
-	.product-detail__hero-media :global(img) {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
+  .product-detail__hero-media :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
 
-	.product-detail__hero-inner {
-		position: relative;
-		z-index: 1;
-		padding-block: 2.9375rem;
-	}
+  .product-detail__hero-inner {
+    position: relative;
+    z-index: 1;
+    padding-block: 2.9375rem;
+  }
 
-	.product-detail__hero :global(.breadcrumbs) {
-		--breadcrumbs-color: #aebcc7;
-		--breadcrumbs-current-color: #fff;
-		--breadcrumbs-link-hover-color: #fff;
-		--breadcrumbs-separator-color: #f05350;
-	}
+  .product-detail__hero :global(.breadcrumbs) {
+    --breadcrumbs-color: #aebcc7;
+    --breadcrumbs-current-color: #fff;
+    --breadcrumbs-link-hover-color: #fff;
+    --breadcrumbs-separator-color: #f05350;
+  }
 
-	.product-detail__hero h1 {
-		max-width: 56.25rem;
-		margin: .75rem 0 .8125rem;
-		font-size: clamp(2.1875rem, 4vw, 3.4375rem);
-		font-weight: 900;
-		line-height: 1.08;
-		letter-spacing: -.045em;
-	}
+  .product-detail__hero h1 {
+    max-width: 56.25rem;
+    margin: 0.75rem 0 0.8125rem;
+    font-size: clamp(2.1875rem, 4vw, 3.4375rem);
+    font-weight: 900;
+    line-height: 1.08;
+    letter-spacing: -0.045em;
+  }
 
-	.product-detail__hero-inner > p {
-		max-width: 41.25rem;
-		margin: 0;
-		color: #d0d9df;
-		font-size: .875rem;
-		line-height: 1.75;
-	}
+  .product-detail__hero-inner > p {
+    max-width: 41.25rem;
+    margin: 0;
+    color: #d0d9df;
+    font-size: 0.875rem;
+    line-height: 1.75;
+  }
 
-	.product-detail__showcase-inner {
-		display: grid;
-		grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
-		gap: 2.625rem;
-		align-items: center;
-	}
+  .product-detail__showcase-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 2.625rem;
+    align-items: center;
+  }
 
-	.product-detail__media,
-	.product-detail__media :global(.lightbox),
-	.product-detail__media-link,
-	.product-detail__media-placeholder {
-		width: 100%;
-		min-height: 26.25rem;
-	}
+  .product-detail__media,
+  .product-detail__media :global(.lightbox),
+  .product-detail__media-link,
+  .product-detail__media-placeholder {
+    width: 100%;
+    min-height: 26.25rem;
+  }
 
-	.product-detail__media {
-		display: grid;
-		overflow: hidden;
-		place-items: center;
-		background: var(--vq-soft);
-	}
+  .product-detail__media {
+    display: grid;
+    overflow: hidden;
+    place-items: center;
+    background: var(--vq-soft);
+  }
 
-	.product-detail__media :global(.lightbox),
-	.product-detail__media-link {
-		display: grid;
-		place-items: center;
-	}
+  .product-detail__media :global(.lightbox),
+  .product-detail__media-link {
+    display: grid;
+    place-items: center;
+  }
 
-	.product-detail__media :global(img) {
-		display: block;
-		width: 100%;
-		height: 26.25rem;
-		object-fit: contain;
-	}
+  .product-detail__media :global(img) {
+    display: block;
+    width: 100%;
+    height: 26.25rem;
+    object-fit: contain;
+  }
 
-	.product-detail__media-placeholder {
-		background: linear-gradient(135deg, var(--vq-soft), #e7e9ea);
-	}
+  .product-detail__media-placeholder {
+    background: linear-gradient(135deg, var(--vq-soft), #e7e9ea);
+  }
 
-	.product-detail__summary {
-		min-width: 0;
-	}
+  .product-detail__summary {
+    min-width: 0;
+  }
 
-	.product-detail__summary h2 {
-		margin: .625rem 0 1.25rem;
-		font-size: clamp(2rem, 3.25vw, 2.8125rem);
-		font-weight: 900;
-		line-height: 1.12;
-		letter-spacing: -.045em;
-	}
+  .product-detail__summary h2 {
+    margin: 0.625rem 0 1.25rem;
+    font-size: clamp(2rem, 3.25vw, 2.8125rem);
+    font-weight: 900;
+    line-height: 1.12;
+    letter-spacing: -0.045em;
+  }
 
-	.product-detail__excerpt {
-		margin: 0 0 1.375rem;
-		color: var(--vq-muted);
-		font-size: .8125rem;
-		line-height: 1.9;
-	}
+  .product-detail__excerpt {
+    margin: 0 0 1.375rem;
+    color: var(--vq-muted);
+    font-size: 0.8125rem;
+    line-height: 1.9;
+  }
 
-	.product-detail :global(.product-detail__meta) {
-		margin-top: .375rem;
-		border-top: 1px solid var(--vq-line);
-	}
+  .product-detail :global(.product-detail__meta) {
+    margin-top: 0.375rem;
+    border-top: 1px solid var(--vq-line);
+  }
 
-	.product-detail :global(.product-detail__meta .product-meta__item) {
-		display: grid;
-		grid-template-columns: 6.5rem minmax(0, 1fr);
-		gap: 1rem;
-		align-items: start;
-		padding: .875rem 0;
-		border-bottom: 1px solid var(--vq-line);
-	}
+  .product-detail :global(.product-detail__meta .product-meta__item) {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+    padding: 0.875rem 0;
+    border-bottom: 1px solid var(--vq-line);
+  }
 
-	.product-detail :global(.product-detail__meta .product-meta__item + .product-meta__item) {
-		margin-top: 0;
-	}
+  .product-detail
+    :global(.product-detail__meta .product-meta__item + .product-meta__item) {
+    margin-top: 0;
+  }
 
-	.product-detail :global(.product-detail__meta dt) {
-		margin: 0;
-		color: var(--vq-ink);
-		font-size: .6875rem;
-		font-weight: 800;
-	}
+  .product-detail :global(.product-detail__meta dt) {
+    margin: 0;
+    color: var(--vq-ink);
+    font-size: 0.6875rem;
+    font-weight: 800;
+  }
 
-	.product-detail :global(.product-detail__meta dd) {
-		font-size: .75rem;
-		line-height: 1.6;
-	}
+  .product-detail :global(.product-detail__meta dd) {
+    font-size: 0.75rem;
+    line-height: 1.6;
+  }
 
-	.product-detail__actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: .625rem;
-		margin-top: 1.5625rem;
-	}
+  .product-detail__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    margin-top: 1.5625rem;
+  }
 
-	.product-detail__actions .button--primary,
-	.product-detail__actions .button--primary:hover {
-		color: #fff;
-	}
+  .product-detail__actions .button--primary,
+  .product-detail__actions .button--primary:hover {
+    color: #fff;
+  }
 
-	.product-detail__content-section {
-		background: var(--vq-soft);
-		border-top: 1px solid var(--vq-line);
-	}
+  .product-detail__content-section {
+    background: var(--vq-soft);
+    border-top: 1px solid var(--vq-line);
+  }
 
-	.product-detail__content-heading {
-		margin-bottom: 1.75rem;
-	}
+  .product-detail__content-heading {
+    margin-bottom: 1.75rem;
+  }
 
-	.product-detail__content-heading h2 {
-		margin: .625rem 0 0;
-		font-size: clamp(1.75rem, 3vw, 2.125rem);
-		font-weight: 900;
-		letter-spacing: -.035em;
-	}
+  .product-detail__content-heading h2 {
+    margin: 0.625rem 0 0;
+    font-size: clamp(1.75rem, 3vw, 2.125rem);
+    font-weight: 900;
+    letter-spacing: -0.035em;
+  }
 
-	.product-detail :global(.product-detail__prose) {
-		max-width: none;
-		color: #35424b;
-		font-size: .875rem;
-		line-height: 2;
-	}
+  .product-detail :global(.product-detail__prose) {
+    max-width: none;
+    color: #35424b;
+    font-size: 0.875rem;
+    line-height: 2;
+  }
 
-	.product-detail :global(.product-detail__prose p) {
-		margin-block: 0 .875rem;
-	}
+  .product-detail :global(.product-detail__prose p) {
+    margin-block: 0 0.875rem;
+  }
 
-	.product-detail :global(.product-detail__prose ul),
-	.product-detail :global(.product-detail__prose ol) {
-		margin-block: 1rem;
-	}
+  .product-detail :global(.product-detail__prose ul),
+  .product-detail :global(.product-detail__prose ol) {
+    margin-block: 1rem;
+  }
 
-	.product-detail :global(.product-detail__prose li) {
-		margin-block: .3125rem;
-	}
+  .product-detail :global(.product-detail__prose li) {
+    margin-block: 0.3125rem;
+  }
 
-	.product-detail :global(.product-detail__prose h2) {
-		margin: 2rem 0 .9375rem;
-		font-size: 1.6875rem;
-	}
+  .product-detail :global(.product-detail__prose h2) {
+    margin: 2rem 0 0.9375rem;
+    font-size: 1.6875rem;
+  }
 
-	.product-detail :global(.product-detail__prose h3) {
-		margin: 1.625rem 0 .875rem;
-		font-size: 1.3125rem;
-	}
+  .product-detail :global(.product-detail__prose h3) {
+    margin: 1.625rem 0 0.875rem;
+    font-size: 1.3125rem;
+  }
 
-	.product-detail :global(.product-detail__prose img) {
-		width: auto;
-		max-width: 100%;
-		max-height: 37.5rem;
-		object-fit: contain;
-		margin: 1.25rem auto;
-		background: #fff;
-		border-radius: 0;
-	}
+  .product-detail :global(.product-detail__prose img) {
+    width: auto;
+    max-width: 100%;
+    max-height: 37.5rem;
+    object-fit: contain;
+    margin: 1.25rem auto;
+    background: #fff;
+    border-radius: 0;
+  }
 
-	.product-detail__gallery {
-		border-top: 1px solid var(--vq-line);
-	}
+  .product-detail__gallery {
+    border-top: 1px solid var(--vq-line);
+  }
 
-	.product-detail__gallery :global(.content-gallery__title) {
-		font-size: clamp(1.75rem, 3vw, 2.125rem);
-	}
+  .product-detail__gallery :global(.content-gallery__title) {
+    font-size: clamp(1.75rem, 3vw, 2.125rem);
+  }
 
-	.product-detail__gallery :global(.content-gallery__item) {
-		border-radius: 0;
-	}
+  .product-detail__gallery :global(.content-gallery__item) {
+    border-radius: 0;
+  }
 
-	@media (max-width: 56.25rem) {
-		.product-detail__showcase-inner {
-			grid-template-columns: 1fr;
-			gap: 2rem;
-		}
+  @media (max-width: 56.25rem) {
+    .product-detail__showcase-inner {
+      grid-template-columns: 1fr;
+      gap: 2rem;
+    }
 
-		.product-detail__summary {
-			max-width: 45rem;
-		}
-	}
+    .product-detail__summary {
+      max-width: 45rem;
+    }
+  }
 
-	@media (max-width: 37.5rem) {
-		.product-detail__hero {
-			min-height: 0;
-		}
+  @media (max-width: 37.5rem) {
+    .product-detail__hero {
+      min-height: 0;
+    }
 
-		.product-detail__hero-media {
-			width: 100%;
-			opacity: .09;
-		}
+    .product-detail__hero-media {
+      width: 100%;
+      opacity: 0.09;
+    }
 
-		.product-detail__hero-inner {
-			padding-block: 2rem 2.0625rem;
-		}
+    .product-detail__hero-inner {
+      padding-block: 2rem 2.0625rem;
+    }
 
-		.product-detail__hero h1 {
-			font-size: 2.25rem;
-		}
+    .product-detail__hero h1 {
+      font-size: 2.25rem;
+    }
 
-		.product-detail__media,
-		.product-detail__media :global(.lightbox),
-		.product-detail__media-link,
-		.product-detail__media-placeholder {
-			min-height: 17rem;
-		}
+    .product-detail__media,
+    .product-detail__media :global(.lightbox),
+    .product-detail__media-link,
+    .product-detail__media-placeholder {
+      min-height: 17rem;
+    }
 
-		.product-detail__media :global(img) {
-			height: 17rem;
-		}
+    .product-detail__media :global(img) {
+      height: 17rem;
+    }
 
-		.product-detail__summary h2 {
-			font-size: 1.875rem;
-		}
+    .product-detail__summary h2 {
+      font-size: 1.875rem;
+    }
 
-		.product-detail__actions {
-			display: grid;
-		}
+    .product-detail__actions {
+      display: grid;
+    }
 
-		.product-detail__actions .button {
-			width: 100%;
-			white-space: normal;
-		}
+    .product-detail__actions .button {
+      width: 100%;
+      white-space: normal;
+    }
 
-		.product-detail :global(.product-detail__prose) {
-			font-size: .8125rem;
-		}
-	}
+    .product-detail :global(.product-detail__prose) {
+      font-size: 0.8125rem;
+    }
+  }
+  /* PAT UI-007: product facts remain CMS-managed, without truncated text. */
+  .product-detail__excerpt {
+    font-size: 1rem;
+    line-height: 1.75;
+    overflow-wrap: anywhere;
+  }
+  .product-detail :global(.product-detail__meta dt) {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .product-detail :global(.product-detail__meta dd) {
+    min-width: 0;
+    font-size: 0.9375rem;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  .product-detail :global(.product-detail__prose) {
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+  @media (max-width: 37.5rem) {
+    .product-detail :global(.product-detail__meta .product-meta__item) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.25rem;
+    }
+    .product-detail__excerpt,
+    .product-detail :global(.product-detail__prose) {
+      font-size: 0.9375rem;
+    }
+  }
 </style>

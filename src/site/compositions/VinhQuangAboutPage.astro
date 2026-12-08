@@ -7,255 +7,628 @@ import { Breadcrumbs, type BreadcrumbItemData } from "@components/navigation";
 import { Container } from "@structure";
 
 interface TimelineItem {
-	year: string;
-	text: string;
+  year: string;
+  text: string;
 }
 
 interface MediaItem {
-	title: string;
-	description?: string;
-	image: MediaValue | string;
-	imageUrl: string;
-	label?: string;
+  title: string;
+  description?: string;
+  image: MediaValue | string;
+  imageUrl: string;
+  label?: string;
 }
 
 interface Props {
-	displayTitle: string;
-	excerpt?: string | null;
-	heroImage?: MediaValue | string | null;
-	companyImage?: MediaValue | string | null;
-	companyName: string;
-	storyLead: string;
-	storyBody: string;
-	missionQuote?: string;
-	facilityFact?: string;
-	timeline?: readonly TimelineItem[];
-	equipment?: readonly MediaItem[];
-	staffFact?: string;
-	certificates?: readonly MediaItem[];
-	serviceHref?: string;
-	appointmentHref?: string;
-	appointmentTitle?: string;
-	appointmentSummary?: string | null;
-	titleEdit?: HTMLAttributes<"h1">;
-	summaryEdit?: HTMLAttributes<"p">;
-	contentEdit?: HTMLAttributes<"div">;
-	breadcrumbs?: readonly BreadcrumbItemData[];
-	breadcrumbLabel: string;
+  displayTitle: string;
+  excerpt?: string | null;
+  heroImage?: MediaValue | string | null;
+  companyImage?: MediaValue | string | null;
+  companyName: string;
+  storyLead: string;
+  storyBody: string;
+  missionQuote?: string;
+  facilityFact?: string;
+  timeline?: readonly TimelineItem[];
+  equipment?: readonly MediaItem[];
+  staffFact?: string;
+  certificates?: readonly MediaItem[];
+  serviceHref?: string;
+  appointmentHref?: string;
+  appointmentTitle?: string;
+  appointmentSummary?: string | null;
+  titleEdit?: HTMLAttributes<"h1">;
+  summaryEdit?: HTMLAttributes<"p">;
+  contentEdit?: HTMLAttributes<"div">;
+  breadcrumbs?: readonly BreadcrumbItemData[];
+  breadcrumbLabel: string;
 }
 
 const {
-	displayTitle,
-	excerpt,
-	heroImage,
-	companyImage,
-	companyName,
-	storyLead,
-	storyBody,
-	missionQuote,
-	facilityFact,
-	timeline = [],
-	equipment = [],
-	staffFact,
-	certificates = [],
-	serviceHref,
-	appointmentHref,
-	appointmentTitle,
-	appointmentSummary,
-	titleEdit = {},
-	summaryEdit = {},
-	contentEdit = {},
-	breadcrumbs = [],
-	breadcrumbLabel,
+  displayTitle,
+  excerpt,
+  heroImage,
+  companyImage,
+  companyName,
+  storyLead,
+  storyBody,
+  missionQuote,
+  facilityFact,
+  timeline = [],
+  equipment = [],
+  staffFact,
+  certificates = [],
+  serviceHref,
+  appointmentHref,
+  appointmentTitle,
+  appointmentSummary,
+  titleEdit = {},
+  summaryEdit = {},
+  contentEdit = {},
+  breadcrumbs = [],
+  breadcrumbLabel,
 } = Astro.props;
 ---
 
 <article class="about-page">
-	<section class="about-hero">
-		<div class="about-hero__media">{heroImage && <Image image={heroImage} />}</div>
-		<Container width="wide" class="about-hero__inner">
-			<Breadcrumbs label={breadcrumbLabel} items={breadcrumbs} />
-			<h1 {...titleEdit}>{displayTitle}</h1>
-			{excerpt && <p {...summaryEdit}>{excerpt}</p>}
-		</Container>
-	</section>
+  <section class="about-hero">
+    <div class="about-hero__media">
+      {heroImage && <Image image={heroImage} />}
+    </div>
+    <Container width="wide" class="about-hero__inner">
+      <Breadcrumbs label={breadcrumbLabel} items={breadcrumbs} />
+      <h1 {...titleEdit}>{displayTitle}</h1>
+      {excerpt && <p {...summaryEdit}>{excerpt}</p>}
+    </Container>
+  </section>
 
-	<div {...contentEdit}>
-		<section class="about-section story-section">
-			<Container width="wide" class="story-layout">
-				<div>
-					{companyImage && (
-						<figure class="photo-frame photo-frame--tall">
-							<Image image={companyImage} />
-							<figcaption>TƯ LIỆU DOANH NGHIỆP</figcaption>
-						</figure>
-					)}
-				</div>
-				<div class="story-copy">
-					<p class="eyebrow">CÂU CHUYỆN CỦA VINH QUANG</p>
-					<h2>Được xây dựng trên nền tảng kinh nghiệm và uy tín.</h2>
-					{storyLead && <p class="lead">{storyLead}</p>}
-					{storyBody && <p>{storyBody}</p>}
-					{facilityFact && <p class="facility-fact">{facilityFact}</p>}
-					{missionQuote && <blockquote>“{missionQuote}”</blockquote>}
-					{serviceHref && <a class="button button--dark" href={serviceHref}>TÌM HIỂU DỊCH VỤ <span aria-hidden="true">↗</span></a>}
-				</div>
-			</Container>
-		</section>
+  <div {...contentEdit}>
+    <section class="about-section story-section">
+      <Container width="wide" class="story-layout">
+        <div>
+          {
+            companyImage && (
+              <figure class="photo-frame photo-frame--tall">
+                <Image image={companyImage} />
+                <figcaption>TƯ LIỆU DOANH NGHIỆP</figcaption>
+              </figure>
+            )
+          }
+        </div>
+        <div class="story-copy">
+          <p class="eyebrow">CÂU CHUYỆN CỦA VINH QUANG</p>
+          <h2>Được xây dựng trên nền tảng kinh nghiệm và uy tín.</h2>
+          {storyLead && <p class="lead">{storyLead}</p>}
+          {storyBody && <p>{storyBody}</p>}
+          {facilityFact && <p class="facility-fact">{facilityFact}</p>}
+          {missionQuote && <blockquote>“{missionQuote}”</blockquote>}
+          {
+            serviceHref && (
+              <a class="button button--dark" href={serviceHref}>
+                TÌM HIỂU DỊCH VỤ <span aria-hidden="true">↗</span>
+              </a>
+            )
+          }
+        </div>
+      </Container>
+    </section>
 
-		{timeline.length > 0 && (
-			<section class="about-section history-section">
-				<Container width="wide" class="history-layout">
-					<div>
-						<p class="eyebrow">LỊCH SỬ HÌNH THÀNH</p>
-						<h2>Những dấu mốc được ghi lại.</h2>
-						<p>Các giai đoạn phát triển của {companyName}.</p>
-					</div>
-					<div class="timeline">
-						{timeline.map((event) => (
-							<div class="timeline-event">
-								<span class="year">{event.year}</span>
-								<p>{event.text}</p>
-							</div>
-						))}
-					</div>
-				</Container>
-			</section>
-		)}
+    {
+      timeline.length > 0 && (
+        <section class="about-section history-section">
+          <Container width="wide" class="history-layout">
+            <div>
+              <p class="eyebrow">LỊCH SỬ HÌNH THÀNH</p>
+              <h2>Những dấu mốc được ghi lại.</h2>
+              <p>Các giai đoạn phát triển của {companyName}.</p>
+            </div>
+            <div class="timeline">
+              {timeline.map((event) => (
+                <div class="timeline-event">
+                  <span class="year">{event.year}</span>
+                  <p>{event.text}</p>
+                </div>
+              ))}
+            </div>
+          </Container>
+        </section>
+      )
+    }
 
-		{equipment.length > 0 && (
-			<section class="about-section equipment-section">
-				<Container width="wide">
-					<header class="section-head">
-						<p class="eyebrow">CƠ SỞ VẬT CHẤT</p>
-						<h2>Trang thiết bị phục vụ hoạt động kỹ thuật.</h2>
-					</header>
-					<div class="equipment-grid">
-						{equipment.map((item) => (
-							<article class="equipment-card">
-								<figure><Image image={item.image} /></figure>
-								<h3>{item.title}</h3>
-								{item.description && <p>{item.description}</p>}
-							</article>
-						))}
-					</div>
-					{staffFact && <div class="note-panel">{staffFact}</div>}
-				</Container>
-			</section>
-		)}
+    {
+      equipment.length > 0 && (
+        <section class="about-section equipment-section">
+          <Container width="wide">
+            <header class="section-head">
+              <p class="eyebrow">CƠ SỞ VẬT CHẤT</p>
+              <h2>Trang thiết bị phục vụ hoạt động kỹ thuật.</h2>
+            </header>
+            <div class="equipment-grid">
+              {equipment.map((item) => (
+                <article class="equipment-card">
+                  <figure>
+                    <Image image={item.image} />
+                  </figure>
+                  <h3>{item.title}</h3>
+                  {item.description && <p>{item.description}</p>}
+                </article>
+              ))}
+            </div>
+            {staffFact && <div class="note-panel">{staffFact}</div>}
+          </Container>
+        </section>
+      )
+    }
 
-		{certificates.length > 0 && (
-			<section class="about-section documents-section">
-				<Container width="wide">
-					<header class="section-head">
-						<p class="eyebrow">TƯ LIỆU &amp; CHỨNG NHẬN</p>
-						<h2>Những dấu mốc hồ sơ đã được ghi nhận trong trang Giới thiệu Vinh Quang.</h2>
-					</header>
-					<Lightbox
-						class="certificate-lightbox"
-						ariaLabel="Xem ảnh chứng nhận"
-						closeLabel="Đóng ảnh"
-						previousLabel="Ảnh trước"
-						nextLabel="Ảnh sau"
-					>
-						<div class="certificate-grid">
-							{certificates.map((item) => (
-								<a
-									class="photo-frame certificate-card"
-									href={item.imageUrl}
-									data-lightbox-item
-									data-lightbox-alt={item.title}
-									data-lightbox-caption={item.description}
-									aria-label={`Xem ảnh lớn: ${item.title}`}
-								>
-									<Image image={item.image} />
-									<span>{item.label ?? item.title}</span>
-								</a>
-							))}
-						</div>
-					</Lightbox>
-					<p class="documents-caption">Bấm vào từng tư liệu để xem ảnh lớn và nội dung chứng nhận được lưu trong dữ liệu trang Giới thiệu.</p>
-				</Container>
-			</section>
-		)}
-	</div>
+    {
+      certificates.length > 0 && (
+        <section class="about-section documents-section">
+          <Container width="wide">
+            <header class="section-head">
+              <p class="eyebrow">TƯ LIỆU &amp; CHỨNG NHẬN</p>
+              <h2>
+                Những dấu mốc hồ sơ đã được ghi nhận trong trang Giới thiệu Vinh
+                Quang.
+              </h2>
+            </header>
+            <Lightbox
+              class="certificate-lightbox"
+              ariaLabel="Xem ảnh chứng nhận"
+              closeLabel="Đóng ảnh"
+              previousLabel="Ảnh trước"
+              nextLabel="Ảnh sau"
+            >
+              <div class="certificate-grid">
+                {certificates.map((item) => (
+                  <a
+                    class="photo-frame certificate-card"
+                    href={item.imageUrl}
+                    data-lightbox-item
+                    data-lightbox-alt={item.title}
+                    data-lightbox-caption={item.description}
+                    aria-label={`Xem ảnh lớn: ${item.title}`}
+                  >
+                    <Image image={item.image} />
+                    <span>{item.label ?? item.title}</span>
+                  </a>
+                ))}
+              </div>
+            </Lightbox>
+            <p class="documents-caption">
+              Bấm vào từng tư liệu để xem ảnh lớn và nội dung chứng nhận được
+              lưu trong dữ liệu trang Giới thiệu.
+            </p>
+          </Container>
+        </section>
+      )
+    }
+  </div>
 
-	{appointmentHref && (
-		<section class="quick-banner">
-			<Container width="wide" class="quick-banner__inner">
-				<div>
-					<h2>{appointmentTitle ?? "Đặt lịch bảo dưỡng & sửa chữa"}</h2>
-					{appointmentSummary && <p>{appointmentSummary}</p>}
-				</div>
-				<a class="button button--primary" href={appointmentHref}>ĐẶT LỊCH KIỂM TRA <span aria-hidden="true">↗</span></a>
-			</Container>
-		</section>
-	)}
+  {
+    appointmentHref && (
+      <section class="quick-banner">
+        <Container width="wide" class="quick-banner__inner">
+          <div>
+            <h2>{appointmentTitle ?? "Đặt lịch bảo dưỡng & sửa chữa"}</h2>
+            {appointmentSummary && <p>{appointmentSummary}</p>}
+          </div>
+          <a class="button button--primary" href={appointmentHref}>
+            ĐẶT LỊCH KIỂM TRA <span aria-hidden="true">↗</span>
+          </a>
+        </Container>
+      </section>
+    )
+  }
 </article>
 
 <style>
-	.about-page{max-width:100%;overflow:hidden;background:#fff}
-	.about-hero{position:relative;min-height:245px;overflow:hidden;color:#fff;background:var(--vq-coal)}
-	.about-hero::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,#111922 0%,#111922 48%,#111922e5 62%,#11192273 100%)}
-	.about-hero__media{position:absolute;inset:0 0 0 auto;width:45%;opacity:.52}
-	.about-hero__media :global(img){width:100%;height:100%;object-fit:cover;object-position:center;filter:saturate(.76) contrast(1.03)}
-	.about-hero__inner{position:relative;z-index:2;padding-block:47px}
-	.about-hero :global(.breadcrumbs){margin-bottom:12px;color:#aebcc7}
-	.about-hero :global(.breadcrumbs a:hover){color:#fff}
-	.about-hero h1{max-width:900px;margin:0 0 13px;font-size:clamp(2.2rem,4vw,3.45rem);font-weight:900;line-height:1.08}
-	.about-hero p{max-width:780px;margin:0;color:#d0d9df;font-size:.875rem;line-height:1.75}
-	.about-section{padding-block:47px 50px}
-	.story-layout,.history-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:42px}
-	.photo-frame{position:relative;display:block;overflow:hidden;background:#283440}
-	.photo-frame :global(img){width:100%;height:100%;object-fit:cover}
-	.photo-frame--tall{height:390px;margin:0}
-	.photo-frame figcaption,.certificate-card span{position:absolute;bottom:0;left:0;padding:16px 25px;color:var(--vq-ink);background:#fff;font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
-	.story-copy h2,.history-layout h2,.section-head h2{margin:13px 0 17px;font-size:clamp(1.82rem,3.25vw,2.82rem);font-weight:900;line-height:1.13}
-	.story-copy .lead{margin-bottom:14px;color:var(--vq-ink);font-size:1rem;line-height:1.9}
-	.story-copy>p:not(.eyebrow):not(.lead){color:var(--vq-muted);font-size:.82rem;line-height:1.8}
-	.story-copy .facility-fact{padding:13px 16px;color:var(--vq-ink)!important;background:var(--vq-soft);border-left:3px solid var(--vq-red);font-weight:700}
-	.story-copy blockquote{margin:20px 0;padding:10px 0 10px 22px;border-left:3px solid var(--vq-red);font-size:1.05rem;font-weight:800;line-height:1.6}
-	.story-copy .button{color:#fff;font-size:.74rem}.story-copy .button:hover{color:#fff}
-	.history-section,.documents-section{background:var(--vq-soft)}
-	.history-layout{align-items:start}
-	.history-layout>div:first-child>p:last-of-type{max-width:31rem;color:var(--vq-muted);font-size:.8rem;line-height:1.8}
-	.timeline{margin:0;padding-left:36px;border-left:2px solid #e4e6e6}
-	.timeline-event{position:relative;padding:7px 0 30px}.timeline-event:last-child{padding-bottom:7px}
-	.timeline-event::before{content:"";position:absolute;top:17px;left:-46px;width:17px;height:17px;background:#fff;border:4px solid var(--vq-red);border-radius:50%}
-	.timeline .year{color:var(--vq-red);font-size:1.25rem;font-weight:900;letter-spacing:-.04em}
-	.timeline p{margin:8px 0 0;color:var(--vq-muted);font-size:.8rem;line-height:1.75}
-	.section-head{margin-bottom:26px}.section-head h2{max-width:930px;margin-bottom:0}
-	.equipment-grid,.certificate-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
-	.equipment-card{padding:16px;background:#fff;border:1px solid var(--vq-line)}
-	.equipment-card figure{aspect-ratio:4/3;margin:0;overflow:hidden;background:var(--vq-soft)}
-	.equipment-card figure :global(img){width:100%;height:100%;object-fit:contain}
-	.equipment-card h3{margin:16px 0 7px;font-size:.88rem;font-weight:800;line-height:1.45;letter-spacing:-.02em}
-	.equipment-card p{display:-webkit-box;margin:0;overflow:hidden;color:var(--vq-muted);font-size:.68rem;line-height:1.65;-webkit-box-orient:vertical;-webkit-line-clamp:3}
-	.note-panel{margin:25px 0 0;padding:20px 23px;color:#33414b;background:#f9f4f3;border-left:4px solid var(--vq-red);font-size:.8rem;line-height:1.8}
-	.certificate-card{height:240px;min-height:210px;border:1px solid var(--vq-line);cursor:zoom-in}
-	.certificate-card :global(img){object-fit:contain;background:#f7f7f6;padding:15px}
-	.certificate-card span{font-size:.58rem}
-	.documents-caption{margin:17px 0 0;color:#85919b;font-size:.68rem;line-height:1.7}
-	.certificate-lightbox :global(.lightbox__dialog){color:#fff;background:#0c1218;border:0;border-radius:0}
-	.certificate-lightbox :global(.lightbox__close),.certificate-lightbox :global(.lightbox__nav){color:#fff;background:#111922;border-color:#ffffff80}
-	.certificate-lightbox :global(.lightbox__caption){color:#e5e8ea}
-	.quick-banner{padding-block:31px;color:#fff;background:var(--vq-coal)}
-	.quick-banner__inner{display:flex;align-items:center;justify-content:space-between;gap:35px}
-	.quick-banner h2{margin:0 0 8px;font-size:1.625rem;font-weight:900;line-height:1.15}
-	.quick-banner p{max-width:780px;margin:0;color:#aab6bf;font-size:.75rem;line-height:1.75}
-	.quick-banner .button{flex:0 0 auto;color:#fff;background:var(--vq-red)}
-	.quick-banner .button:hover{color:#fff;background:var(--vq-red-dark)}
-	@media(max-width:56.25rem){
-		.about-hero__media{width:100%;opacity:.35}.about-hero::after{background:linear-gradient(90deg,#111922f2,#111922c2)}
-		.story-layout,.history-layout{grid-template-columns:1fr;gap:32px}.photo-frame--tall{height:335px}
-		.history-layout{gap:38px}.quick-banner__inner{align-items:flex-start;flex-direction:column}
-	}
-	@media(max-width:37.5rem){
-		.about-hero{min-height:0}.about-hero__inner{padding-block:32px 33px}.about-hero h1{font-size:2.25rem}
-		.about-section{padding-block:35px}.story-layout,.history-layout{gap:23px}.photo-frame--tall{height:275px}
-		.story-copy h2,.history-layout h2,.section-head h2{font-size:1.88rem}.story-copy .lead{font-size:.9rem}
-		.equipment-grid,.certificate-grid{grid-template-columns:1fr}.certificate-card{height:240px}
-		.quick-banner{padding-block:30px}.quick-banner .button{width:100%}
-	}
-	@media(prefers-reduced-motion:reduce){.certificate-card :global(img){transition:none}}
+  .about-page {
+    max-width: 100%;
+    overflow: hidden;
+    background: #fff;
+  }
+  .about-hero {
+    position: relative;
+    min-height: 245px;
+    overflow: hidden;
+    color: #fff;
+    background: var(--vq-coal);
+  }
+  .about-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      90deg,
+      #111922 0%,
+      #111922 48%,
+      #111922e5 62%,
+      #11192273 100%
+    );
+  }
+  .about-hero__media {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 45%;
+    opacity: 0.52;
+  }
+  .about-hero__media :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    filter: saturate(0.76) contrast(1.03);
+  }
+  .about-hero__inner {
+    position: relative;
+    z-index: 2;
+    padding-block: 47px;
+  }
+  .about-hero :global(.breadcrumbs) {
+    margin-bottom: 12px;
+    color: #aebcc7;
+  }
+  .about-hero :global(.breadcrumbs a:hover) {
+    color: #fff;
+  }
+  .about-hero h1 {
+    max-width: 900px;
+    margin: 0 0 13px;
+    font-size: clamp(2.2rem, 4vw, 3.45rem);
+    font-weight: 900;
+    line-height: 1.08;
+  }
+  .about-hero p {
+    max-width: 780px;
+    margin: 0;
+    color: #d0d9df;
+    font-size: 0.875rem;
+    line-height: 1.75;
+  }
+  .about-section {
+    padding-block: 47px 50px;
+  }
+  .story-layout,
+  .history-layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 42px;
+  }
+  .photo-frame {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    background: #283440;
+  }
+  .photo-frame :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .photo-frame--tall {
+    height: 390px;
+    margin: 0;
+  }
+  .photo-frame figcaption,
+  .certificate-card span {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    padding: 16px 25px;
+    color: var(--vq-ink);
+    background: #fff;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .story-copy h2,
+  .history-layout h2,
+  .section-head h2 {
+    margin: 13px 0 17px;
+    font-size: clamp(1.82rem, 3.25vw, 2.82rem);
+    font-weight: 900;
+    line-height: 1.13;
+  }
+  .story-copy .lead {
+    margin-bottom: 14px;
+    color: var(--vq-ink);
+    font-size: 1rem;
+    line-height: 1.9;
+  }
+  .story-copy > p:not(.eyebrow):not(.lead) {
+    color: var(--vq-muted);
+    font-size: 0.82rem;
+    line-height: 1.8;
+  }
+  .story-copy .facility-fact {
+    padding: 13px 16px;
+    color: var(--vq-ink) !important;
+    background: var(--vq-soft);
+    border-left: 3px solid var(--vq-red);
+    font-weight: 700;
+  }
+  .story-copy blockquote {
+    margin: 20px 0;
+    padding: 10px 0 10px 22px;
+    border-left: 3px solid var(--vq-red);
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1.6;
+  }
+  .story-copy .button {
+    color: #fff;
+    font-size: 0.74rem;
+  }
+  .story-copy .button:hover {
+    color: #fff;
+  }
+  .history-section,
+  .documents-section {
+    background: var(--vq-soft);
+  }
+  .history-layout {
+    align-items: start;
+  }
+  .history-layout > div:first-child > p:last-of-type {
+    max-width: 31rem;
+    color: var(--vq-muted);
+    font-size: 0.8rem;
+    line-height: 1.8;
+  }
+  .timeline {
+    margin: 0;
+    padding-left: 36px;
+    border-left: 2px solid #e4e6e6;
+  }
+  .timeline-event {
+    position: relative;
+    padding: 7px 0 30px;
+  }
+  .timeline-event:last-child {
+    padding-bottom: 7px;
+  }
+  .timeline-event::before {
+    content: "";
+    position: absolute;
+    top: 17px;
+    left: -46px;
+    width: 17px;
+    height: 17px;
+    background: #fff;
+    border: 4px solid var(--vq-red);
+    border-radius: 50%;
+  }
+  .timeline .year {
+    color: var(--vq-red);
+    font-size: 1.25rem;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+  }
+  .timeline p {
+    margin: 8px 0 0;
+    color: var(--vq-muted);
+    font-size: 0.8rem;
+    line-height: 1.75;
+  }
+  .section-head {
+    margin-bottom: 26px;
+  }
+  .section-head h2 {
+    max-width: 930px;
+    margin-bottom: 0;
+  }
+  .equipment-grid,
+  .certificate-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 15px;
+  }
+  .equipment-card {
+    padding: 16px;
+    background: #fff;
+    border: 1px solid var(--vq-line);
+  }
+  .equipment-card figure {
+    aspect-ratio: 4/3;
+    margin: 0;
+    overflow: hidden;
+    background: var(--vq-soft);
+  }
+  .equipment-card figure :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .equipment-card h3 {
+    margin: 16px 0 7px;
+    font-size: 0.88rem;
+    font-weight: 800;
+    line-height: 1.45;
+    letter-spacing: -0.02em;
+  }
+  .equipment-card p {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--vq-muted);
+    font-size: 0.68rem;
+    line-height: 1.65;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+  .note-panel {
+    margin: 25px 0 0;
+    padding: 20px 23px;
+    color: #33414b;
+    background: #f9f4f3;
+    border-left: 4px solid var(--vq-red);
+    font-size: 0.8rem;
+    line-height: 1.8;
+  }
+  .certificate-card {
+    height: 240px;
+    min-height: 210px;
+    border: 1px solid var(--vq-line);
+    cursor: zoom-in;
+  }
+  .certificate-card :global(img) {
+    object-fit: contain;
+    background: #f7f7f6;
+    padding: 15px;
+  }
+  .certificate-card span {
+    font-size: 0.58rem;
+  }
+  .documents-caption {
+    margin: 17px 0 0;
+    color: #85919b;
+    font-size: 0.68rem;
+    line-height: 1.7;
+  }
+  .certificate-lightbox :global(.lightbox__dialog) {
+    color: #fff;
+    background: #0c1218;
+    border: 0;
+    border-radius: 0;
+  }
+  .certificate-lightbox :global(.lightbox__close),
+  .certificate-lightbox :global(.lightbox__nav) {
+    color: #fff;
+    background: #111922;
+    border-color: #ffffff80;
+  }
+  .certificate-lightbox :global(.lightbox__caption) {
+    color: #e5e8ea;
+  }
+  .quick-banner {
+    padding-block: 31px;
+    color: #fff;
+    background: var(--vq-coal);
+  }
+  .quick-banner__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 35px;
+  }
+  .quick-banner h2 {
+    margin: 0 0 8px;
+    font-size: 1.625rem;
+    font-weight: 900;
+    line-height: 1.15;
+  }
+  .quick-banner p {
+    max-width: 780px;
+    margin: 0;
+    color: #aab6bf;
+    font-size: 0.75rem;
+    line-height: 1.75;
+  }
+  .quick-banner .button {
+    flex: 0 0 auto;
+    color: #fff;
+    background: var(--vq-red);
+  }
+  .quick-banner .button:hover {
+    color: #fff;
+    background: var(--vq-red-dark);
+  }
+  @media (max-width: 56.25rem) {
+    .about-hero__media {
+      width: 100%;
+      opacity: 0.35;
+    }
+    .about-hero::after {
+      background: linear-gradient(90deg, #111922f2, #111922c2);
+    }
+    .story-layout,
+    .history-layout {
+      grid-template-columns: 1fr;
+      gap: 32px;
+    }
+    .photo-frame--tall {
+      height: 335px;
+    }
+    .history-layout {
+      gap: 38px;
+    }
+    .quick-banner__inner {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+  }
+  @media (max-width: 37.5rem) {
+    .about-hero {
+      min-height: 0;
+    }
+    .about-hero__inner {
+      padding-block: 32px 33px;
+    }
+    .about-hero h1 {
+      font-size: 2.25rem;
+    }
+    .about-section {
+      padding-block: 35px;
+    }
+    .story-layout,
+    .history-layout {
+      gap: 23px;
+    }
+    .photo-frame--tall {
+      height: 275px;
+    }
+    .story-copy h2,
+    .history-layout h2,
+    .section-head h2 {
+      font-size: 1.88rem;
+    }
+    .story-copy .lead {
+      font-size: 0.9rem;
+    }
+    .equipment-grid,
+    .certificate-grid {
+      grid-template-columns: 1fr;
+    }
+    .certificate-card {
+      height: 240px;
+    }
+    .quick-banner {
+      padding-block: 30px;
+    }
+    .quick-banner .button {
+      width: 100%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .certificate-card :global(img) {
+      transition: none;
+    }
+  }
+  /* PAT UI-004: retain actual CMS media and show complete equipment descriptions. */
+  .equipment-card {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .equipment-card h3 {
+    font-size: 1rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .equipment-card p {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+    font-size: 0.875rem;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 37.501rem) and (max-width: 56.25rem) {
+    .equipment-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
 </style>

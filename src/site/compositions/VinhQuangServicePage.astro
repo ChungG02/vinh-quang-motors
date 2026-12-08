@@ -113,7 +113,6 @@ const isProcess = mode === "process";
 					<header class="section-heading">
 						<p class="eyebrow">DỊCH VỤ XƯỞNG</p>
 						<h2>Chăm sóc toàn diện cho chiếc xe của bạn.</h2>
-						{summary && <p>{summary}</p>}
 					</header>
 					<div class="service-grid">
 						{serviceCards.map((card) => (
@@ -163,8 +162,7 @@ const isProcess = mode === "process";
 						</Lightbox>
 					)}
 					<div class="detail-heading">
-						<p class="eyebrow">DỊCH VỤ KỸ THUẬT</p>
-						<h2>{title}</h2>
+						<h2>Nội dung dịch vụ</h2>
 					</div>
 					{content.length > 0 && <Prose class="service-prose" content={content} {...contentEdit} />}
 					{process && <div class="detail-cta"><div><strong>{process.title}</strong>{process.summary && <p>{process.summary}</p>}</div><a class="button button--outline" href={process.href}>XEM QUY TRÌNH <span aria-hidden="true">↗</span></a></div>}
@@ -202,8 +200,7 @@ const isProcess = mode === "process";
 			<Container width="wide">
 				<header class="section-heading section-heading--center">
 					<p class="eyebrow">QUY TRÌNH TIẾP NHẬN</p>
-					<h2>{title}</h2>
-					{summary && <p>{summary}</p>}
+					<h2>Các bước thực hiện</h2>
 				</header>
 
 				<div class="journey" style={`--journey-progress:${processSteps.length > 1 ? 100 / (processSteps.length - 1) : 0}%;--journey-columns:${processSteps.length}`}>
@@ -296,4 +293,19 @@ const isProcess = mode === "process";
 	@media(max-width:56.25rem){.service-hero__media{width:100%;opacity:.28}.service-hero::after{background:linear-gradient(90deg,#111922f2,#111922c4)}.service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.equipment-layout,.rescue-layout{grid-template-columns:minmax(0,1fr);gap:2.5rem}.service-detail-layout{grid-template-columns:minmax(0,1fr);gap:2.5rem}.service-sidebar{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.process-step{gap:2.5rem}.service-quick-banner__inner{align-items:flex-start;flex-direction:column}.journey__cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:2.4rem .8rem}.journey__track{display:none}.journey-card::before{top:-1.55rem}}
 	@media(max-width:37.5rem){.service-hero{min-height:0}.service-hero__inner{padding-block:2rem}.service-hero h1{font-size:2.25rem}.service-section{padding-block:2.25rem}.service-grid{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(14rem,1fr);gap:.55rem}.service-card:first-child,.service-card:last-child{grid-column:auto}.service-card__copy{padding:1.1rem 3.1rem 1.1rem 1.1rem}.service-card h3{font-size:1.05rem}.service-card p{display:-webkit-box}.equipment-photo{height:16rem}.detail-photo{height:17rem}.detail-cta{align-items:stretch;flex-direction:column}.detail-cta .button{width:100%}.service-sidebar{grid-template-columns:minmax(0,1fr)}.rescue-photo{min-height:17rem}.journey{margin-bottom:2.75rem;padding:0 0 0 1rem}.journey__cards{grid-template-columns:minmax(0,1fr);gap:.75rem}.journey-card::before{top:50%;left:-1.15rem;transform:translateY(-50%)}.process-steps{gap:2.5rem}.process-step,.process-step:nth-child(even){grid-template-columns:minmax(0,1fr);gap:1.5rem}.process-step:nth-child(even) figure{order:0}.process-step figure{height:16rem}.service-quick-banner .button{width:100%}}
 	@media(prefers-reduced-motion:reduce){.service-card__media :global(img),.detail-photo :global(img),.journey__track>span,.journey__track>i,.journey-card{transition:none}}
+	/* PAT Part V: matching card hierarchy, untruncated copy and clear actions. */
+	.service-grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr}
+	.service-card,.service-card:first-child,.service-card:last-child{grid-column:auto;min-height:18rem;flex-direction:column;padding-top:3.5rem}
+	.service-card__shade{background:linear-gradient(180deg,#11192244 0%,#111922e8 58%,#111922fa 100%)}
+	.service-card__copy{display:flex;flex:1;flex-direction:column;justify-content:flex-end;align-self:stretch;min-width:0;padding:clamp(1rem,2vw,1.5rem)}
+	.service-card h3{font-size:clamp(1.125rem,1.8vw,1.375rem);line-height:1.35;overflow-wrap:anywhere;letter-spacing:-.025em;text-transform:none}
+	.service-card p{display:block;overflow:visible;-webkit-line-clamp:unset;color:#e8edf0;font-size:.875rem;line-height:1.6;overflow-wrap:anywhere}
+	.service-card__cta{min-height:2.4rem;align-items:center;max-width:calc(100% - 3.2rem);font-size:.8125rem;line-height:1.4;white-space:normal}
+	.service-card:focus-visible,.journey-card:focus-visible{outline:3px solid var(--vq-red);outline-offset:3px}
+	.service-page .service-detail-main :global(.service-prose){font-size:1rem;line-height:1.75;overflow-wrap:anywhere}
+	.process-step{min-width:0;gap:clamp(1.5rem,4vw,4rem)}
+	.process-step p{font-size:1rem;line-height:1.75;overflow-wrap:anywhere}
+	.journey-card>strong{font-size:.875rem;overflow-wrap:anywhere}
+	@media(max-width:56.25rem){.service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.service-card,.service-card:first-child,.service-card:last-child{min-height:16rem}}
+	@media(max-width:37.5rem){.service-grid{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto}.service-card,.service-card:first-child,.service-card:last-child{min-height:15rem}.process-step p{font-size:.9375rem}}
 </style>
