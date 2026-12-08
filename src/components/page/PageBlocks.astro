@@ -1,0 +1,27 @@
+---
+import { Blocks, defineBlockComponents } from "emdash/ui";
+import type { PageLayoutBlock } from "../../../emdash-env";
+import CtaBlock from "./CtaBlock.astro";
+import FaqBlock from "./FaqBlock.astro";
+import FeatureGridBlock from "./FeatureGridBlock.astro";
+import HeroBlock from "./HeroBlock.astro";
+import MediaTextBlock from "./MediaTextBlock.astro";
+import StatsBlock from "./StatsBlock.astro";
+
+interface Props {
+	value?: PageLayoutBlock[] | null;
+}
+
+const { value = [] } = Astro.props;
+
+const components = defineBlockComponents<PageLayoutBlock>({
+	hero: HeroBlock,
+	feature_grid: FeatureGridBlock,
+	media_text: MediaTextBlock,
+	stats: StatsBlock,
+	faq: FaqBlock,
+	cta: CtaBlock,
+});
+---
+
+<Blocks value={value} components={components} />

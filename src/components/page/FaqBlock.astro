@@ -1,0 +1,31 @@
+---
+import type { BlockComponentProps } from "emdash/ui";
+import type { PageLayoutBlock } from "../../../emdash-env";
+import { Accordion } from "@components/content";
+import { Container, Section, Stack } from "@structure";
+
+type Value = Extract<PageLayoutBlock, { _type: "faq" }>;
+type Props = BlockComponentProps<Value>;
+const { value } = Astro.props;
+---
+
+<Section space="lg" class="page-block">
+	<Container width="content">
+		<Stack gap="md">
+			{value.heading && <h2>{value.heading}</h2>}
+			<Accordion>
+				{(value.items ?? []).map((item) => (
+					<details>
+						<summary>{item.question}</summary>
+						<p>{item.answer}</p>
+					</details>
+				))}
+			</Accordion>
+		</Stack>
+	</Container>
+</Section>
+
+<style>
+	h2 { margin: 0; }
+	p { margin: var(--spacing-3) 0 0; color: var(--color-text-secondary); line-height: var(--leading-relaxed); }
+</style>

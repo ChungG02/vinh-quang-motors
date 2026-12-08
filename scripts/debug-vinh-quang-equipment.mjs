@@ -1,0 +1,24 @@
+import { DatabaseSync } from "node:sqlite";
+const db = new DatabaseSync(".tmp-vinh-quang-part-v.db", { readOnly: true });
+const content = JSON.parse(db.prepare("SELECT content FROM ec_pages WHERE slug = 'dich-vu' AND locale = 'vi'").get().content);
+db.close();
+const record = (value) => value && typeof value === "object" ? value : null;
+const nestedText = (value) => typeof value === "string" ? value : Array.isArray(value) ? value.map(nestedText).join(" ") : record(value) ? (typeof value.text === "string" ? value.text : [value.content, value.children, value.cells].map(nestedText).join(" ")) : "";
+const contentImage = (block) => block?._type === "image" && block.asset ? block.asset : null;
+const serviceBlocks = content.map((block) => ({ text: nestedText(block).replace(/\s+/g, " ").trim(), image: contentImage(block) }));
+const equipmentIntroIndex = serviceBlocks.findIndex((item) => /trang thiết bị dụng cụ chuyên dùng/i.test(item.text));
+const equipmentSource = equipmentIntroIndex >= 0 ? serviceBlocks.slice(equipmentIntroIndex + 1) : serviceBlocks;
+const equipmentTitlePattern = /(?:thiết bị|máy).*(?:MUT\s*III|Autel\s*906BT|đèn pha|lực phanh|khí xả)/i;
+const equipmentTitles = equipmentSource.map((item, index) => ({ item, index })).filter(({ item }) => equipmentTitlePattern.test(item.text));
+const equipmentSpecs = [/MUT\s*III/i, /Autel\s*906BT/i, /lực phanh/i];
+const equipment = equipmentSpecs.flatMap((titlePattern) => {
+	const titleRecordIndex = equipmentTitles.findIndex(({ item }) => titlePattern.test(item.text));
+	const titleRecord = titleRecordIndex >= 0 ? equipmentTitles[titleRecordIndex] : undefined;
+	const nextTitleIndex = titleRecordIndex >= 0 ? equipmentTitles[titleRecordIndex + 1]?.index ?? equipmentSource.length : equipmentSource.length;
+	const detailBlocks = titleRecord ? equipmentSource.slice(titleRecord.index + 1, nextTitleIndex) : [];
+	const image = detailBlocks.find((item) => item.image)?.image;
+	const description = detailBlocks.find((item) => !item.image && item.text)?.text;
+	const title = titleRecord?.item.text.replace(/\s*:\s*$/, "");
+	return image && title ? [{ title, description, image }] : [];
+});
+console.log(JSON.stringify({ equipmentIntroIndex, all: serviceBlocks.map((item, index) => ({ index, text: item.text, image: Boolean(item.image) })), titles: equipmentTitles.map(({ item, index }) => ({ index, text: item.text })), equipment: equipment.map(({ title, description }) => ({ title, description })) }, null, 2));

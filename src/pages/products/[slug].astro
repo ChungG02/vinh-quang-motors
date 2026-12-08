@@ -1,0 +1,155 @@
+---
+import { decodeSlug, getEmDashEntry, getSeoMeta } from "emdash";
+import Base from "@layouts/Base.astro";
+import { resolveMediaUrl } from "@components/media";
+import { loadSiteIdentity } from "@queries/site-identity";
+import ProductDetail from "@site/compositions/ProductDetail.astro";
+import { resolveSiteLocale } from "@site/config/locale";
+import { getSiteMessages } from "@site/config/messages";
+import {
+	collectionIndexHref,
+	entryHref,
+	homeHref,
+	toTermLinks,
+} from "@site/config/url-policy";
+
+const locale = resolveSiteLocale(Astro.currentLocale);
+const messages = getSiteMessages(locale);
+const slug = decodeSlug(Astro.params.slug);
+
+if (!slug) return new Response(null, { status: 404 });
+
+const {
+	entry: product,
+	error: productError,
+	cacheHint,
+	fallbackLocale,
+} = await getEmDashEntry("products", slug, { locale });
+
+if (productError) {
+	console.error(`[product:${locale}:${slug}] Failed to load product:`, productError);
+	return new Response("Unable to load product", { status: 500 });
+}
+
+if (!product || fallbackLocale) return new Response(null, { status: 404 });
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+
+const [identityResult, contactResult] = await Promise.all([
+	loadSiteIdentity(),
+	getEmDashEntry("pages", "lien-he", { locale }),
+]);
+
+if (contactResult.error) {
+	console.warn(
+		`[product:${locale}:${slug}] Optional contact page is unavailable:`,
+		contactResult.error,
+	);
+}
+
+if (Astro.cache?.enabled) {
+	Astro.cache.set(identityResult.cacheHint);
+	if (!contactResult.error) Astro.cache.set(contactResult.cacheHint);
+}
+const { siteTitle } = identityResult.identity;
+
+const featuredImageUrl = resolveMediaUrl(
+	product.data.featured_image,
+	Astro.url.origin,
+);
+
+const seo = getSeoMeta(product, {
+	siteTitle,
+	siteUrl: Astro.url.origin,
+	path: Astro.url.pathname.replace(/\/$/, ""),
+	defaultOgImage: featuredImageUrl,
+});
+
+const typeLinks = toTermLinks("type", product.data.terms?.type ?? [], locale);
+const tagLinks = toTermLinks("tag", product.data.terms?.tag ?? [], locale);
+const productHref = entryHref("products", product, locale);
+const productsIndexHref = collectionIndexHref("products", locale);
+const galleryItems = (product.data.gallery_images ?? []).flatMap((item) =>
+	item?.image ? [{ image: item.image }] : [],
+);
+const contactEntry = contactResult.error || contactResult.fallbackLocale
+	? null
+	: contactResult.entry;
+const contactHref = contactEntry
+	? entryHref("pages", contactEntry, locale)
+	: undefined;
+const productData = product.data as typeof product.data & {
+	part_number?: string | null;
+	brand?: string | null;
+	origin?: string | null;
+	compatible_models?: string | null;
+	specifications?: string | null;
+	quote_text?: string | null;
+	contact_phone?: string | null;
+};
+type ProductFieldEdit = typeof product.edit.title;
+const productEdit = product.edit as typeof product.edit & Record<
+	"part_number" | "brand" | "origin" | "compatible_models" | "specifications" | "quote_text" | "contact_phone",
+	ProductFieldEdit
+>;
+const attributes = [
+	{ label: "Mã phụ tùng", values: productData.part_number ? [productData.part_number] : [], edit: productEdit.part_number },
+	{ label: "Hãng", values: productData.brand ? [productData.brand] : [], edit: productEdit.brand },
+	{ label: "Xuất xứ", values: productData.origin ? [productData.origin] : [], edit: productEdit.origin },
+	{ label: "Dòng xe tương thích", values: productData.compatible_models ? [productData.compatible_models] : [], edit: productEdit.compatible_models },
+	{ label: "Thông số kỹ thuật", values: productData.specifications ? [productData.specifications] : [], edit: productEdit.specifications },
+	{ label: "Báo giá", values: productData.quote_text ? [productData.quote_text] : [], edit: productEdit.quote_text },
+	{ label: "Liên hệ", values: productData.contact_phone ? [productData.contact_phone] : [], edit: productEdit.contact_phone },
+];
+
+const breadcrumbs = [
+	{ label: messages.shell.home, href: homeHref(locale) },
+	{ label: messages.products.title, href: productsIndexHref },
+	{ label: product.data.title, href: productHref },
+];
+---
+
+<Base
+	title={seo.title}
+	pageTitle={seo.ogTitle}
+	description={seo.description}
+	image={seo.ogImage}
+	canonical={seo.canonical}
+	robots={seo.robots}
+	content={{ collection: "products", id: product.data.id, slug: product.id }}
+>
+	<ProductDetail
+		title={product.data.title}
+		excerpt={product.data.excerpt}
+		heroSummary={messages.products.description}
+		titleEdit={product.edit.title}
+		summaryEdit={product.edit.excerpt}
+		featuredImage={product.data.featured_image}
+		featuredImageEdit={product.edit.featured_image}
+		{featuredImageUrl}
+		description={product.data.description ?? []}
+		descriptionEdit={product.edit.description}
+		{galleryItems}
+		galleryEdit={product.edit.gallery_images}
+		{breadcrumbs}
+		{attributes}
+		types={typeLinks}
+		tags={tagLinks}
+		{productsIndexHref}
+		{contactHref}
+		labels={{
+			breadcrumbs: messages.products.breadcrumbs,
+			eyebrow: messages.products.eyebrow,
+			type: messages.products.type,
+			tags: messages.products.tags,
+			imageViewer: messages.products.imageViewer,
+			openLargeImage: messages.products.openLargeImage,
+			lightboxClose: messages.products.lightboxClose,
+			lightboxPrevious: messages.products.lightboxPrevious,
+			lightboxNext: messages.products.lightboxNext,
+			inThisProduct: messages.products.inThisProduct,
+			viewAll: messages.products.viewAll,
+			galleryTitle: messages.products.galleryTitle,
+			consultParts: messages.products.consultParts,
+		}}
+	/>
+</Base>

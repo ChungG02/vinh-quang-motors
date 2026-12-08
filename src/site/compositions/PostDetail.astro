@@ -1,0 +1,357 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import type { MediaValue, PortableTextBlock } from "emdash";
+import { Image } from "emdash/ui";
+import { Prose, type TermListItem } from "@components/content";
+import { Breadcrumbs, type BreadcrumbItemData } from "@components/navigation";
+import type { PostPublishedValue } from "@components/post";
+import { Container, Section } from "@structure";
+
+interface AppointmentLink {
+	title: string;
+	excerpt?: string | null;
+	href: string;
+}
+
+interface SidebarLink {
+	title: string;
+	href: string;
+}
+
+interface Labels {
+	breadcrumbs: string;
+	description: string;
+	articleLabel: string;
+	backToArchive: string;
+	bookInspection: string;
+	relatedQuestions: string;
+	viewQuestions: string;
+	aiImageDisclosure: string;
+}
+
+interface Props {
+	title: string;
+	excerpt?: string | null;
+	titleEdit?: HTMLAttributes<"h1">;
+	summaryEdit?: HTMLAttributes<"p">;
+	featuredImage?: MediaValue | string | null;
+	featuredImageEdit?: HTMLAttributes<"div">;
+	content?: PortableTextBlock[];
+	contentEdit?: HTMLAttributes<"div">;
+	breadcrumbs?: readonly BreadcrumbItemData[];
+	published?: PostPublishedValue;
+	category?: TermListItem | null;
+	appointment?: AppointmentLink | null;
+	questions?: readonly SidebarLink[];
+	questionsHref?: string;
+	postsIndexHref: string;
+	labels: Labels;
+}
+
+const {
+	title,
+	excerpt,
+	titleEdit = {},
+	summaryEdit = {},
+	featuredImage,
+	featuredImageEdit = {},
+	content = [],
+	contentEdit = {},
+	breadcrumbs = [],
+	published,
+	category,
+	appointment,
+	questions = [],
+	questionsHref,
+	postsIndexHref,
+	labels,
+} = Astro.props;
+
+const featuredImageAlt = featuredImage && typeof featuredImage === "object" && "alt" in featuredImage
+	? String(featuredImage.alt ?? "")
+	: "";
+const isAiIllustration = /(?:ảnh minh họa ai|ai illustration|\bai\b)/iu.test(featuredImageAlt);
+---
+
+<article class="news-detail">
+	<section class="news-detail__hero">
+		{featuredImage && <div class="news-detail__hero-media"><Image image={featuredImage} loading="eager" fetchpriority="high" /></div>}
+		<Container width="wide" class="news-detail__hero-inner">
+			<Breadcrumbs label={labels.breadcrumbs} items={breadcrumbs} />
+			{category && <p class="news-detail__category">{category.label}</p>}
+			<h1 {...titleEdit}>{title}</h1>
+			<p>{labels.description}</p>
+		</Container>
+	</section>
+
+	<Section space="lg" class="news-detail__section">
+		<Container width="wide" class="news-detail__layout">
+			<div class="news-detail__body">
+				<p class="eyebrow">
+					{labels.articleLabel}{published && <> · <time datetime={published.datetime}>{published.label}</time></>}
+				</p>
+				{
+					featuredImage && (
+						<figure class="news-detail__cover" {...featuredImageEdit}>
+							<Image image={featuredImage} loading="lazy" />
+							{isAiIllustration && <figcaption>{labels.aiImageDisclosure}</figcaption>}
+						</figure>
+					)
+				}
+
+				{excerpt && <p class="news-detail__note" {...summaryEdit}>{excerpt}</p>}
+
+				<Prose
+					class="news-detail__prose"
+					content={content}
+					scale="base"
+					{...contentEdit}
+				/>
+
+				<div class="news-detail__back">
+					<a href={postsIndexHref}>← {labels.backToArchive}</a>
+				</div>
+			</div>
+
+			<aside class="news-sidebar">
+				{
+					appointment && (
+						<section class="news-sidebar__box">
+							<h2>{appointment.title}</h2>
+							{appointment.excerpt && <p>{appointment.excerpt}</p>}
+							<a class="button button--primary" href={appointment.href}>
+								{labels.bookInspection} <span aria-hidden="true">↗</span>
+							</a>
+						</section>
+					)
+				}
+
+				{
+					(questions.length > 0 || questionsHref) && (
+						<section class="news-sidebar__box news-sidebar__questions">
+							<h2>{labels.relatedQuestions}</h2>
+							{questions.map((question) => <a href={question.href}>{question.title}</a>)}
+							{questionsHref && <a class="news-sidebar__more" href={questionsHref}>{labels.viewQuestions} <span aria-hidden="true">↗</span></a>}
+						</section>
+					)
+				}
+			</aside>
+		</Container>
+	</Section>
+</article>
+
+<style>
+	.news-detail__hero {
+		position: relative;
+		min-height: 15.3125rem;
+		overflow: hidden;
+		color: #fff;
+		background: var(--vq-coal);
+	}
+
+	.news-detail__hero-media {
+		position: absolute;
+		inset: 0 0 0 auto;
+		width: 45%;
+		opacity: .19;
+		-webkit-mask-image: linear-gradient(90deg, transparent, #000);
+		mask-image: linear-gradient(90deg, transparent, #000);
+	}
+
+	.news-detail__hero-media :global(img) {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.news-detail__hero-inner {
+		position: relative;
+		z-index: 1;
+		padding-block: 2.9375rem;
+	}
+
+	.news-detail__hero :global(.breadcrumbs) {
+		--breadcrumbs-color: #aebcc7;
+		--breadcrumbs-current-color: #fff;
+		--breadcrumbs-link-hover-color: #fff;
+		--breadcrumbs-separator-color: #f05350;
+	}
+
+	.news-detail__hero h1 {
+		max-width: 56.25rem;
+		margin: .75rem 0 .8125rem;
+		font-size: clamp(2.1875rem, 4vw, 3.4375rem);
+		font-weight: 900;
+	}
+
+	.news-detail__category {
+		margin: .875rem 0 0;
+		color: #f48280;
+		font-size: .75rem;
+		font-weight: 800;
+		letter-spacing: .12em;
+		text-transform: uppercase;
+	}
+
+	.news-detail__hero-inner > p {
+		max-width: 41.25rem;
+		margin: 0;
+		color: #d0d9df;
+		font-size: .875rem;
+	}
+
+	.news-detail__layout {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 18.4375rem;
+		gap: 2.8125rem;
+		align-items: start;
+	}
+
+	.news-detail__body { min-width: 0; }
+
+	.news-detail__cover {
+		position: relative;
+		height: 21.25rem;
+		overflow: hidden;
+		margin-bottom: 2.125rem;
+		background: var(--vq-soft);
+	}
+
+	.news-detail__cover :global(img) {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.news-detail__cover figcaption {
+		position: absolute;
+		inset: auto 0 0;
+		padding: .625rem .875rem;
+		color: #fff;
+		background: rgb(15 25 33 / 82%);
+		font-size: .6875rem;
+		line-height: 1.45;
+	}
+
+	.news-detail__note {
+		margin: 1.5625rem 0;
+		padding: 1.25rem 1.4375rem;
+		color: var(--vq-ink);
+		background: #f9f4f3;
+		border-left: 4px solid var(--vq-red);
+		font-size: .8125rem;
+		line-height: 1.8;
+	}
+
+	.news-detail :global(.news-detail__prose) {
+		max-width: none;
+		color: #35424b;
+		font-size: .875rem;
+		line-height: 2;
+	}
+
+	.news-detail :global(.news-detail__prose h2) {
+		margin: 2rem 0 .9375rem;
+		font-size: 1.6875rem;
+	}
+
+	.news-detail :global(.news-detail__prose h3) {
+		margin: 1.625rem 0 .875rem;
+		font-size: 1.3125rem;
+	}
+
+	.news-detail :global(.news-detail__prose img) {
+		width: auto;
+		max-width: 100%;
+		max-height: 37.5rem;
+		object-fit: contain;
+		margin: 1.25rem 0;
+		background: var(--vq-soft);
+		border-radius: 0;
+	}
+
+	.news-detail__back {
+		margin-top: 2rem;
+		padding-top: 2rem;
+		border-top: 1px solid var(--vq-line);
+	}
+
+	.news-detail__back a,
+	.news-sidebar__more {
+		color: var(--vq-red);
+		font-size: .75rem;
+		font-weight: 800;
+		text-decoration: none;
+		text-transform: uppercase;
+	}
+
+	.news-sidebar {
+		position: sticky;
+		top: calc(var(--nav-height) + 2rem);
+	}
+
+	.news-sidebar__box {
+		padding: 1.5rem;
+		background: #fff;
+		border: 1px solid var(--vq-line);
+	}
+
+	.news-sidebar__box + .news-sidebar__box { margin-top: 1.0625rem; }
+
+	.news-sidebar__box h2 {
+		margin: 0 0 .9375rem;
+		font-size: 1rem;
+		font-weight: 800;
+		letter-spacing: -.035em;
+	}
+
+	.news-sidebar__box > p {
+		margin: 0 0 1rem;
+		color: var(--vq-muted);
+		font-size: .75rem;
+		line-height: 1.8;
+	}
+
+	.news-sidebar__box .button {
+		width: 100%;
+		padding-inline: .75rem;
+		color: #fff;
+	}
+
+	.news-sidebar__questions > a:not(.news-sidebar__more) {
+		display: block;
+		padding: .75rem 0;
+		border-bottom: 1px solid var(--vq-line);
+		font-size: .75rem;
+		line-height: 1.55;
+		text-decoration: none;
+	}
+
+	.news-sidebar__questions > a:hover { color: var(--vq-red); }
+
+	.news-sidebar__more {
+		display: block;
+		padding-top: .875rem;
+	}
+
+	@media (max-width: 56.25rem) {
+		.news-detail__layout { grid-template-columns: 1fr; gap: 2.125rem; }
+		.news-sidebar {
+			position: static;
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 1rem;
+		}
+		.news-sidebar__box + .news-sidebar__box { margin-top: 0; }
+	}
+
+	@media (max-width: 37.5rem) {
+		.news-detail__hero { min-height: 0; }
+		.news-detail__hero-media { width: 100%; opacity: .1; }
+		.news-detail__hero-inner { padding-block: 2rem 2.0625rem; }
+		.news-detail__hero h1 { font-size: 2.25rem; }
+		.news-detail__cover { height: 14.6875rem; }
+		.news-detail :global(.news-detail__prose) { font-size: .8125rem; }
+		.news-sidebar { grid-template-columns: 1fr; }
+	}
+</style>

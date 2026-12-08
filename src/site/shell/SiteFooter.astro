@@ -1,0 +1,366 @@
+---
+import { LanguageSwitcher } from "@components/navigation";
+import LocalizedWidgetArea from "./LocalizedWidgetArea.astro";
+import type { SiteFooterProps } from "./shell-contract";
+
+interface Props extends SiteFooterProps {}
+
+const {
+	identity,
+	contact,
+	exploreItems: rawCompanyItems,
+	partnerNames: rawPartnerNames,
+	widgets: rawWidgets,
+	currentPath,
+	homeHref,
+	labels,
+	localeLinks = [],
+	menuAvailable = true,
+} = Astro.props;
+
+const companyItems = rawCompanyItems ?? [];
+const partnerNames = rawPartnerNames ?? [];
+const widgets = rawWidgets ?? [];
+const { siteTitle, siteLogo } = identity;
+const logoUrl = siteLogo?.url || "/logo-vinh-quang.png";
+const visibleLocaleLinks = localeLinks ?? [];
+const currentYear = new Date().getFullYear();
+
+const partnerLogoSources: Record<string, string> = {
+	Toyota: "https://cdn.jsdelivr.net/npm/simple-icons@15.16.0/icons/toyota.svg",
+	Honda: "https://cdn.jsdelivr.net/npm/simple-icons@15.16.0/icons/honda.svg",
+	Mazda: "https://cdn.jsdelivr.net/npm/simple-icons@15.16.0/icons/mazda.svg",
+	Isuzu: "https://upload.wikimedia.org/wikipedia/commons/2/24/Isuzu_wordmark.svg",
+	Mitsubishi: "https://cdn.jsdelivr.net/npm/simple-icons@15.16.0/icons/mitsubishi.svg",
+	Nissan: "https://cdn.jsdelivr.net/npm/simple-icons@15.16.0/icons/nissan.svg",
+	Suzuki: "https://cdn.jsdelivr.net/npm/simple-icons@15.16.0/icons/suzuki.svg",
+	Hyundai: "https://cdn.jsdelivr.net/npm/simple-icons@15.16.0/icons/hyundai.svg",
+	Kia: "https://cdn.jsdelivr.net/npm/simple-icons@15.16.0/icons/kia.svg",
+	Ford: "https://cdn.jsdelivr.net/npm/simple-icons@15.16.0/icons/ford.svg",
+};
+
+const accentPartnerNames = new Set(["Isuzu", "Mitsubishi"]);
+
+function isCurrent(url: string) {
+	if (url === homeHref) return currentPath === homeHref;
+	return Boolean(currentPath?.startsWith(url));
+}
+
+function normalizedLabel(value: string) {
+	return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+const helpItem = companyItems.find((item) => {
+	const label = normalizedLabel(item.label);
+	return label.includes("hoi dap") || label.includes("cau hoi");
+});
+---
+
+<footer id="site-footer" class="site-footer" data-footer-menu-state={menuAvailable ? "exact" : "missing"}>
+	<div class="footer-shell">
+		<div class="footer-copyright">
+			<p>
+				Bản quyền © {currentYear} · <strong>{siteTitle}</strong>
+				{contact?.address && <span> - {contact.address}</span>}
+			</p>
+			{visibleLocaleLinks.length > 1 && (
+				<LanguageSwitcher links={visibleLocaleLinks} label={labels.languageNavigation} class="footer-language" />
+			)}
+		</div>
+
+		<div class="footer-grid">
+			<nav class="footer-company" aria-label={labels.footerNavigation}>
+				<h2>Công ty Vinh Quang</h2>
+				{companyItems.map((item, index) => (
+					<a class:list={[isCurrent(item.url) && "is-current"]} href={item.url} target={item.target || undefined}>
+						<span class:list={["footer-link-icon", index === 0 && "is-brand"]} aria-hidden="true">{index === 0 ? "◉" : index === 1 ? "⌘" : index === 2 ? "?" : index === 3 ? "▣" : index === 4 ? "▤" : index === 5 ? "◷" : index === 6 ? "◈" : index === 7 ? "⌁" : "?"}</span>
+						<span>{item.label}</span>
+					</a>
+				))}
+			</nav>
+
+			<div class="footer-partners">
+				<h2>Các đối tác</h2>
+				<ul>
+					{partnerNames.map((partner) => {
+						const logoSource = partnerLogoSources[partner];
+						const isAccent = accentPartnerNames.has(partner);
+
+						return (
+							<li>
+								<span class:list={["partner-mark", isAccent && "is-accent", partner === "Isuzu" && "is-native-accent"]} aria-hidden="true">
+									<span class="partner-fallback">{partner.slice(0, 1)}</span>
+									{logoSource && <img data-partner-logo src={logoSource} alt="" loading="lazy" decoding="async" />}
+								</span>
+								<span>{partner}</span>
+							</li>
+						);
+					})}
+				</ul>
+			</div>
+
+			<div class="footer-map-wrap">
+				{contact?.mapEmbedHref ? (
+					<iframe
+						class="footer-map-frame"
+						title={`Bản đồ ${siteTitle}`}
+						loading="lazy"
+						referrerpolicy="no-referrer-when-downgrade"
+						src={contact.mapEmbedHref}
+					></iframe>
+				) : (
+					<div class="footer-map-placeholder" aria-hidden="true"></div>
+				)}
+				{contact?.mapHref && (
+					<a class="footer-map-action" href={contact.mapHref} target="_blank" rel="noopener">
+						Mở trong Maps <span aria-hidden="true">↗</span>
+					</a>
+				)}
+				<a class="footer-help" href={helpItem?.url ?? homeHref}>
+					<span>Hỏi đáp với<br /><strong>Vinh Quang Auto</strong></span>
+					<img src={logoUrl} alt="" />
+				</a>
+			</div>
+		</div>
+
+		{widgets.length > 0 && (
+			<LocalizedWidgetArea
+				name="footer"
+				widgets={widgets}
+				navigationLabel={labels.footerNavigation}
+				class="footer-widgets"
+			/>
+		)}
+	</div>
+</footer>
+
+<script>
+	document.querySelectorAll<HTMLImageElement>("[data-partner-logo]").forEach((image) => {
+		const removeBrokenLogo = () => image.remove();
+
+		if (image.complete && image.naturalWidth === 0) {
+			removeBrokenLogo();
+			return;
+		}
+
+		image.addEventListener("error", removeBrokenLogo, { once: true });
+	});
+</script>
+
+<style>
+	.site-footer {
+		color: #101820;
+		background: #f2f2f2;
+		border-top: 1px solid #e5e5e5;
+	}
+
+	.footer-shell {
+		width: min(calc(100% - 56px), var(--wide-width));
+		margin-inline: auto;
+		padding: 25px 0 31px;
+	}
+
+	.footer-copyright {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 1rem;
+		min-height: 29px;
+		margin-bottom: 21px;
+		text-align: center;
+	}
+
+	.footer-copyright p {
+		margin: 0;
+		font-size: 13px;
+		line-height: 1.65;
+	}
+
+	.footer-copyright strong { color: var(--vq-red); }
+	.footer-language { flex: none; }
+
+	.footer-grid {
+		display: grid;
+		grid-template-columns: minmax(15rem, .8fr) minmax(11rem, .55fr) minmax(28rem, 1.55fr);
+		gap: clamp(2rem, 5vw, 6rem);
+		align-items: start;
+	}
+
+	.site-footer h2 {
+		margin: 4px 0 16px;
+		color: #050a0d;
+		font-size: 13px;
+		font-weight: 900;
+		line-height: 1.3;
+		text-transform: uppercase;
+	}
+
+	.footer-company {
+		display: flex;
+		align-items: flex-start;
+		flex-direction: column;
+	}
+
+	.footer-company a {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 3px 0;
+		color: #1c2328;
+		font-size: 12px;
+		line-height: 1.45;
+		text-decoration: none;
+	}
+
+	.footer-company a:hover,
+	.footer-company a.is-current { color: var(--vq-red); }
+
+	.footer-link-icon {
+		width: 12px;
+		flex: 0 0 12px;
+		color: #090d10;
+		font-size: 12px;
+		font-weight: 900;
+		text-align: center;
+	}
+
+	.footer-link-icon.is-brand { color: var(--vq-red); }
+
+	.footer-partners ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.footer-partners li {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		padding: 2px 0;
+		color: #1c2328;
+		font-size: 12px;
+		line-height: 1.5;
+	}
+
+	.partner-mark {
+		position: relative;
+		width: 18px;
+		height: 14px;
+		display: grid;
+		place-items: center;
+		flex: 0 0 18px;
+		color: #70787d;
+	}
+
+	.partner-mark.is-accent {
+		color: var(--vq-red);
+	}
+
+	.partner-mark img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: contain;
+		opacity: .62;
+	}
+
+	.partner-mark.is-accent img {
+		filter: invert(21%) sepia(95%) saturate(3503%) hue-rotate(347deg) brightness(91%) contrast(87%);
+		opacity: 1;
+	}
+
+	.partner-mark.is-native-accent img {
+		filter: none;
+	}
+
+	.partner-fallback {
+		font-size: 8px;
+		font-weight: 900;
+		line-height: 1;
+	}
+
+	.footer-map-wrap {
+		position: relative;
+		min-height: 250px;
+		overflow: hidden;
+		background: #dfe5e7;
+	}
+
+	.footer-map-frame,
+	.footer-map-placeholder {
+		width: 100%;
+		height: 250px;
+		display: block;
+		border: 0;
+	}
+
+	.footer-map-placeholder {
+		background: linear-gradient(135deg, #d5e2e6, #edf1f2);
+	}
+
+	.footer-map-action {
+		position: absolute;
+		top: 12px;
+		left: 12px;
+		padding: 9px 12px;
+		color: #1668c1;
+		background: #fff;
+		box-shadow: 0 1px 4px #0002;
+		font-size: 12px;
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.footer-help {
+		position: absolute;
+		right: 8px;
+		bottom: 7px;
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 9px;
+		padding: 5px 7px 5px 10px;
+		color: var(--vq-red);
+		background: #fffdfde6;
+		font-size: 11px;
+		line-height: 1.35;
+		text-align: right;
+		text-decoration: none;
+	}
+
+	.footer-help img {
+		width: 54px;
+		height: 43px;
+		object-fit: contain;
+	}
+
+	.footer-widgets { margin-top: 1.5rem; }
+
+	@media (max-width: 70rem) {
+		.footer-grid {
+			grid-template-columns: minmax(14rem, 1fr) minmax(11rem, .7fr) minmax(24rem, 1.4fr);
+			gap: 2rem;
+		}
+	}
+
+	@media (max-width: 56.25rem) {
+		.footer-shell { padding-bottom: 92px; }
+		.footer-grid { grid-template-columns: 1fr 1fr; }
+		.footer-map-wrap { grid-column: 1 / -1; }
+	}
+
+	@media (max-width: 37.5rem) {
+		.footer-shell { width: min(calc(100% - 34px), var(--wide-width)); }
+		.footer-copyright {
+			align-items: flex-start;
+			flex-direction: column;
+			margin-bottom: 24px;
+			text-align: left;
+		}
+		.footer-grid { grid-template-columns: 1fr; gap: 26px; }
+		.footer-map-wrap { grid-column: auto; min-height: 270px; }
+		.footer-map-frame,
+		.footer-map-placeholder { height: 270px; }
+	}
+</style>

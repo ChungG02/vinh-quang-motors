@@ -1,0 +1,33 @@
+---
+import type { BlockComponentProps } from "emdash/ui";
+import type { PageLayoutBlock } from "../../../emdash-env";
+import { Container, Grid, Section, Stack } from "@structure";
+
+type Value = Extract<PageLayoutBlock, { _type: "stats" }>;
+type Props = BlockComponentProps<Value>;
+const { value } = Astro.props;
+---
+
+<Section space="lg" class="page-block">
+	<Container width="wide">
+		<Stack gap="md">
+			{value.heading && <h2>{value.heading}</h2>}
+			<Grid columns={4} gap="md">
+				{(value.items ?? []).map((item) => (
+					<article class="stat">
+						<strong>{item.value}</strong>
+						<span>{item.label}</span>
+						{item.note && <small>{item.note}</small>}
+					</article>
+				))}
+			</Grid>
+		</Stack>
+	</Container>
+</Section>
+
+<style>
+	h2 { margin: 0; }
+	.stat { display: flex; flex-direction: column; gap: var(--spacing-2); padding: var(--spacing-5); border-top: 2px solid var(--color-brand); }
+	.stat strong { font-size: var(--font-size-4xl); line-height: 1; }
+	.stat small { color: var(--color-muted); }
+</style>

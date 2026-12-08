@@ -1,0 +1,42 @@
+---
+import { sanitizeHref } from "emdash";
+import type { BlockComponentProps } from "emdash/ui";
+import type { PageLayoutBlock } from "../../../emdash-env";
+import { Container, Grid, Section, Stack } from "@structure";
+
+type Value = Extract<PageLayoutBlock, { _type: "feature_grid" }>;
+type Props = BlockComponentProps<Value>;
+const { value } = Astro.props;
+---
+
+<Section space="lg" class="page-block">
+	<Container width="wide">
+		<Stack gap="md">
+			<header>
+				<h2>{value.heading}</h2>
+				{value.intro && <p>{value.intro}</p>}
+			</header>
+			<Grid columns={3} gap="md">
+				{(value.items ?? []).map((item) => {
+					const href = item.link_url ? sanitizeHref(item.link_url) : undefined;
+					return (
+						<article class="feature">
+							<h3>{item.title}</h3>
+							{item.description && <p>{item.description}</p>}
+							{item.link_label && href && <a href={href}>{item.link_label}</a>}
+						</article>
+					);
+				})}
+			</Grid>
+		</Stack>
+	</Container>
+</Section>
+
+<style>
+	header h2,
+	.feature h3 { margin: 0; }
+	header p,
+	.feature p { color: var(--color-text-secondary); line-height: var(--leading-relaxed); }
+	.feature { padding: var(--spacing-5); background: var(--color-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); }
+	.feature a { color: var(--color-brand); }
+</style>

@@ -1,0 +1,76 @@
+---
+import { sanitizeHref } from "emdash";
+import { Image, type BlockComponentProps } from "emdash/ui";
+import type { PageLayoutBlock } from "../../../emdash-env";
+import { Container, Section, Split, Stack } from "@structure";
+
+type HeroValue = Extract<PageLayoutBlock, { _type: "hero" }>;
+type Props = BlockComponentProps<HeroValue>;
+const { value } = Astro.props;
+const href = value.cta_url ? sanitizeHref(value.cta_url) : undefined;
+const copyAlign = value.align === "center" ? "center" : "stretch";
+---
+
+<Section
+	space="lg"
+	class="page-block page-block--hero"
+	data-copy-align={value.align ?? "left"}
+>
+	<Container width="wide">
+		<Split ratio="3:2" gap="lg" align="center">
+			<Stack slot="start" gap="sm" align={copyAlign} class="hero-copy">
+				{value.eyebrow && <p class="eyebrow">{value.eyebrow}</p>}
+				<h1>{value.title}</h1>
+				{value.summary && <p class="summary">{value.summary}</p>}
+				{value.cta_label && href && <p><a class="cta" href={href}>{value.cta_label}</a></p>}
+			</Stack>
+			{value.image && <div slot="end" class="media"><Image image={value.image} /></div>}
+		</Split>
+	</Container>
+</Section>
+
+<style>
+	.page-block--hero h1 {
+		margin: 0;
+		font-size: clamp(var(--font-size-4xl), 7vw, 5.5rem);
+		line-height: 1;
+		letter-spacing: var(--tracking-tight);
+	}
+
+	.page-block--hero[data-copy-align="center"] :global(.hero-copy) {
+		text-align: center;
+	}
+
+	.eyebrow {
+		margin: 0;
+		color: var(--color-brand);
+		font-size: var(--font-size-sm);
+		font-weight: 600;
+		letter-spacing: var(--tracking-wider);
+		text-transform: uppercase;
+	}
+
+	.summary {
+		max-width: 46rem;
+		margin: 0;
+		color: var(--color-text-secondary);
+		font-size: var(--font-size-xl);
+		line-height: var(--leading-relaxed);
+	}
+
+	.cta {
+		display: inline-block;
+		padding: var(--spacing-3) var(--spacing-5);
+		color: var(--color-on-brand);
+		background: var(--color-brand);
+		border-radius: var(--radius);
+		text-decoration: none;
+	}
+
+	.media :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+		border-radius: var(--radius-lg);
+	}
+</style>

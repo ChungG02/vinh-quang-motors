@@ -1,0 +1,204 @@
+---
+import { LanguageSwitcher } from "@components/navigation";
+import type { SiteHeaderProps } from "./shell-contract";
+
+interface Props extends SiteHeaderProps {}
+
+const {
+	identity,
+	contact,
+	primaryAction,
+	items: rawItems,
+	currentPath,
+	isLoggedIn = false,
+	homeHref,
+	labels,
+	localeLinks = [],
+	menuAvailable = true,
+} = Astro.props;
+
+const items = rawItems ?? [];
+const { siteTitle, siteLogo } = identity;
+const logoUrl = siteLogo?.url || "/logo-vinh-quang.png";
+const visibleLocaleLinks = localeLinks ?? [];
+const navigationItems = items.filter((item) => item.url !== homeHref);
+const actionLabel = primaryAction?.label.match(/^Đặt lịch/i) ? "ĐẶT LỊCH" : primaryAction?.label;
+
+function isCurrent(url: string) {
+	if (url === homeHref) return currentPath === homeHref;
+	return Boolean(currentPath?.startsWith(url));
+}
+---
+
+<div class="announcement">
+	<div class="announcement__inner">
+		<span><i aria-hidden="true"></i>{siteTitle.toUpperCase()} {contact?.foundedYear && `— TỪ NĂM ${contact.foundedYear}`}</span>
+		<div class="announcement__right">
+			{contact?.address && <span>{contact.address}</span>}
+			{contact?.phone && contact.telHref && <a href={contact.telHref}>Hotline: {contact.phone}</a>}
+			{isLoggedIn && <a href="/_emdash/admin">EmDash Admin</a>}
+		</div>
+	</div>
+</div>
+
+<header class="site-header" data-site-header data-primary-menu-state={menuAvailable ? "exact" : "missing"}>
+	<div class="header-row">
+		<a href={homeHref} class="site-brand" aria-label={`${siteTitle} — ${labels.home}`}>
+			<img src={logoUrl} alt={siteLogo?.alt || siteTitle} />
+		</a>
+
+		{navigationItems.length > 0 && (
+			<nav class="desktop-nav" aria-label={labels.primaryNavigation}>
+				{navigationItems.map((item) => (
+					<div class:list={["desktop-nav__item", item.children?.length && "has-children"]}>
+						<a class:list={["desktop-nav__link", isCurrent(item.url) && "is-current"]} href={item.url} target={item.target || undefined} aria-haspopup={item.children?.length ? "true" : undefined}>
+							{item.label}{item.children?.length ? <span aria-hidden="true">▾</span> : null}
+						</a>
+						{item.children?.length ? (
+							<div class="desktop-nav__children">
+								{item.children.map((child, index) => <a href={child.url} target={child.target || undefined}>{index === 0 ? <strong>{child.label}</strong> : child.label}</a>)}
+							</div>
+						) : null}
+					</div>
+				))}
+			</nav>
+		)}
+
+		<div class="header-actions">
+			{visibleLocaleLinks.length > 1 && <LanguageSwitcher links={visibleLocaleLinks} label={labels.languageNavigation} class="site-language" />}
+			{contact?.telHref && (
+				<a class="phone-icon" href={contact.telHref} aria-label={`Gọi ${contact.phone}`}>
+					<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6.62 10.79a15.6 15.6 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z" /></svg>
+				</a>
+			)}
+			{primaryAction && <a class="header-cta" href={primaryAction.href}>{actionLabel}</a>}
+			<button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-mobile-panel" aria-label={labels.openMenu} data-menu-toggle>☰</button>
+		</div>
+	</div>
+
+	<div class="mobile-panel" id="site-mobile-panel" data-menu-panel>
+		<div class="mobile-panel__sheet">
+			<div class="mobile-panel__head">
+				<a href={homeHref} class="mobile-panel__brand" aria-label={`${siteTitle} — ${labels.home}`}>
+					<img src={logoUrl} alt={siteLogo?.alt || siteTitle} />
+				</a>
+				<button class="mobile-panel__close" type="button" aria-label="Đóng menu" data-menu-close>×</button>
+			</div>
+
+			<nav aria-label={labels.primaryNavigation}>
+				<a class="mobile-main-link" href={homeHref}>{labels.home}</a>
+				{items.map((item, index) => {
+					const childItems = item.children ?? [];
+					const submenuId = `mobile-submenu-${index}`;
+					return (
+						<div class="mobile-item">
+							<div class="mobile-item__row">
+								<a class="mobile-main-link" href={item.url} target={item.target || undefined}>{item.label}</a>
+								{childItems.length > 0 && (
+									<button
+										class="mobile-submenu-toggle"
+										type="button"
+										aria-expanded="false"
+										aria-controls={submenuId}
+										aria-label={`Mở chi tiết ${item.label}`}
+										data-mobile-submenu-toggle
+									>
+										<span aria-hidden="true">⌄</span>
+									</button>
+								)}
+							</div>
+							{childItems.length > 0 && (
+								<div class="mobile-submenu" id={submenuId} data-mobile-submenu hidden>
+									<strong>CHI TIẾT DỊCH VỤ</strong>
+									{childItems.map((child) => <a class="mobile-child" href={child.url} target={child.target || undefined}>{child.label}</a>)}
+								</div>
+							)}
+						</div>
+					);
+				})}
+			</nav>
+			{visibleLocaleLinks.length > 1 && <LanguageSwitcher links={visibleLocaleLinks} label={labels.languageNavigation} class="mobile-language" />}
+			{isLoggedIn && <a class="mobile-admin" href="/_emdash/admin">EmDash Admin</a>}
+		</div>
+	</div>
+</header>
+
+{(contact?.telHref || primaryAction) && (
+	<div class="mobile-bar">
+		{contact?.telHref ? <a href={contact.telHref}>☎ &nbsp; Gọi tư vấn</a> : <a href={homeHref}>{labels.home}</a>}
+		{primaryAction ? <a href={primaryAction.href}>{actionLabel} ↗</a> : <a href={homeHref}>{labels.home}</a>}
+	</div>
+)}
+
+<script>
+	const header = document.querySelector<HTMLElement>("[data-site-header]");
+	const toggle = header?.querySelector<HTMLButtonElement>("[data-menu-toggle]");
+	const panel = header?.querySelector<HTMLElement>("[data-menu-panel]");
+
+	if (header && toggle && panel) {
+		const submenuToggles = [...panel.querySelectorAll<HTMLButtonElement>("[data-mobile-submenu-toggle]")];
+		const collapseSubmenus = () => {
+			submenuToggles.forEach((button) => {
+				const id = button.getAttribute("aria-controls");
+				const submenu = id ? document.getElementById(id) : null;
+				button.setAttribute("aria-expanded", "false");
+				button.setAttribute("aria-label", button.getAttribute("aria-label")?.replace(/^Đóng /, "Mở ") ?? "Mở chi tiết dịch vụ");
+				if (submenu) submenu.hidden = true;
+			});
+		};
+		const setOpen = (open: boolean) => {
+			header.dataset.menuOpen = String(open);
+			toggle.setAttribute("aria-expanded", String(open));
+			toggle.setAttribute("aria-label", open ? "Đóng menu" : "Mở menu");
+			toggle.textContent = open ? "×" : "☰";
+			document.body.style.overflow = open ? "hidden" : "";
+			if (!open) collapseSubmenus();
+		};
+		submenuToggles.forEach((button) => button.addEventListener("click", () => {
+			const id = button.getAttribute("aria-controls");
+			const submenu = id ? document.getElementById(id) : null;
+			if (!submenu) return;
+			const open = button.getAttribute("aria-expanded") !== "true";
+			button.setAttribute("aria-expanded", String(open));
+			button.setAttribute("aria-label", `${open ? "Đóng" : "Mở"} chi tiết dịch vụ`);
+			submenu.hidden = !open;
+		}));
+		toggle.addEventListener("click", () => setOpen(header.dataset.menuOpen !== "true"));
+		panel.querySelectorAll<HTMLElement>("[data-menu-close]").forEach((button) => button.addEventListener("click", () => setOpen(false)));
+		panel.addEventListener("click", (event) => {
+			if (event.target === panel || (event.target as Element).closest("a")) setOpen(false);
+		});
+		addEventListener("resize", () => { if (innerWidth > 900) setOpen(false); });
+		document.addEventListener("keydown", (event) => { if (event.key === "Escape") setOpen(false); });
+	}
+</script>
+
+<style>
+	.announcement{height:36px;color:#d6dce1;background:#101720;font-size:11px;font-weight:600;letter-spacing:.025em}.announcement__inner{width:min(calc(100% - 56px),var(--wide-width));height:100%;display:flex;align-items:center;justify-content:space-between;gap:15px;margin-inline:auto}.announcement__inner>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.announcement i{width:6px;height:6px;display:inline-block;margin-right:7px;background:var(--vq-red);border-radius:50%}.announcement__right{display:flex;align-items:center;gap:23px;white-space:nowrap}.announcement a{color:inherit;text-decoration:none}.announcement a:hover{color:#fff}
+	.site-header{position:sticky;top:0;z-index:1000;color:var(--vq-ink);background:#fff;border-bottom:1px solid #0000000d;box-shadow:0 5px 30px #00000008}.header-row{width:min(calc(100% - 56px),var(--wide-width));height:72px;display:flex;align-items:center;justify-content:space-between;gap:17px;margin-inline:auto}.site-brand{width:221px;height:52px;display:flex;align-items:center;flex:0 0 auto}.site-brand img{width:100%;height:100%;object-fit:contain}.desktop-nav{height:100%;min-width:0;display:flex;align-items:stretch;justify-content:flex-end;gap:18px;margin-left:auto}.desktop-nav__item{position:relative;display:flex;align-items:center}.desktop-nav__link{position:relative;display:flex;align-items:center;gap:5px;padding:11px 0;color:#293641;font-size:12.5px;font-weight:700;white-space:nowrap;text-decoration:none}.desktop-nav__link span{font-size:9px}.desktop-nav__link:hover,.desktop-nav__link.is-current{color:var(--vq-red)}.desktop-nav__link.is-current::after{content:"";position:absolute;right:0;bottom:0;left:0;height:2px;background:var(--vq-red)}.desktop-nav__children{position:absolute;top:calc(100% - 1px);left:-18px;width:257px;display:none;flex-direction:column;padding:9px;background:#fff;border:1px solid var(--vq-line);box-shadow:0 15px 45px #0c161c1c}.desktop-nav__children a{display:block;padding:11px 12px;color:#202b34;font-size:12px;font-weight:650;line-height:1.4;text-decoration:none}.desktop-nav__children strong{font-weight:800}.desktop-nav__children a:hover{color:var(--vq-red);background:var(--vq-soft)}.desktop-nav__item:hover .desktop-nav__children,.desktop-nav__item:focus-within .desktop-nav__children{display:flex}.header-actions{display:flex;align-items:center;gap:14px}.phone-icon{width:21px;height:28px;display:grid;place-items:center;color:#1d2a32;text-decoration:none}.phone-icon svg{width:19px;fill:currentColor}.header-cta{min-width:100px;min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 20px;color:#fff;background:var(--vq-red);font-size:12px;font-weight:800;letter-spacing:.015em;text-decoration:none;white-space:nowrap}.header-cta:hover{background:var(--vq-red-dark)}.site-language{flex:none}.site-menu-toggle{width:45px;height:45px;display:none;align-items:center;justify-content:center;padding:0;background:transparent;border:1px solid var(--vq-line);font-size:22px}.mobile-panel,.mobile-bar{display:none}
+	@media(max-width:70rem){.desktop-nav{gap:12px}.desktop-nav__link{font-size:11px}.site-brand{width:188px;height:46px}.phone-icon{display:none}}
+	@media(max-width:56.25rem){.announcement{display:none}.desktop-nav,.header-cta,.phone-icon{display:none}.header-row{width:min(calc(100% - 34px),var(--wide-width));height:69px}.site-brand{width:208px;height:48px}.header-actions{margin-left:auto}.site-menu-toggle{display:flex}.mobile-panel{position:fixed;inset:69px 0 0;z-index:1001;display:none;overflow:auto;padding:18px 25px 115px;background:#fff}.site-header[data-menu-open="true"] .mobile-panel{display:block}.mobile-panel nav>a{display:block;padding:15px 0;border-bottom:1px solid var(--vq-line);font-size:14px;font-weight:700;text-decoration:none}.mobile-panel nav>strong{display:block;margin-top:25px;color:var(--vq-red);font-size:11px;letter-spacing:.1em}.mobile-panel .mobile-child{padding-left:1rem;color:var(--vq-muted)}.mobile-language,.mobile-admin{display:block;margin-top:25px}.mobile-bar{position:fixed;right:0;bottom:0;left:0;z-index:999;display:grid;grid-template-columns:1fr 1fr;background:#fff;box-shadow:0 -5px 20px #151c2516}.mobile-bar a{padding:15px 10px;text-align:center;font-size:12px;font-weight:800;text-decoration:none}.mobile-bar a:last-child{color:#fff;background:var(--vq-red)}}
+	@media(max-width:56.25rem){
+		.mobile-panel{inset:0;z-index:1002;align-items:flex-start;justify-content:center;overflow:hidden;padding:16px;background:#dceff2e8;backdrop-filter:blur(2px)}
+		.site-header[data-menu-open="true"] .mobile-panel{display:flex}
+		.mobile-panel__sheet{width:min(100%,366px);height:min(100%,810px);display:flex;overflow:auto;flex-direction:column;padding:0 25px 35px;background:#fff;box-shadow:0 18px 55px #263c4652;overscroll-behavior:contain}
+		.mobile-panel__head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;min-height:70px;background:#fff;border-bottom:1px solid #edf0f1}
+		.mobile-panel__brand{width:197px;height:50px;display:flex;align-items:center}
+		.mobile-panel__brand img{width:100%;height:100%;object-fit:contain}
+		.mobile-panel__close{width:45px;height:45px;display:grid;place-items:center;padding:0;color:#19252d;background:#fff;border:1px solid var(--vq-line);font-size:20px;font-weight:800}
+		.mobile-panel nav{display:block}
+		.mobile-main-link{min-width:0;display:flex;align-items:center;flex:1;padding:16px 0;color:#101820;border-bottom:1px solid var(--vq-line);font-size:14px;font-weight:800;text-decoration:none}
+		.mobile-item__row{display:flex;align-items:stretch;border-bottom:1px solid var(--vq-line)}
+		.mobile-item__row .mobile-main-link{border-bottom:0}
+		.mobile-submenu-toggle{width:47px;display:grid;place-items:center;flex:0 0 47px;padding:0;color:#26343e;background:transparent;border:0;font-size:21px}
+		.mobile-submenu-toggle span{display:block;transition:transform .2s ease}
+		.mobile-submenu-toggle[aria-expanded="true"] span{transform:rotate(180deg)}
+		.mobile-submenu[hidden]{display:none!important}
+		.mobile-submenu{padding:23px 0 3px}
+		.mobile-submenu strong{display:block;margin:0 0 9px;color:var(--vq-red);font-size:11px;font-weight:850;letter-spacing:.12em}
+		.mobile-panel .mobile-submenu .mobile-child{display:block;padding:14px 0;color:#697984;border-bottom:1px solid var(--vq-line);font-size:13px;font-weight:700;text-decoration:none}
+		.mobile-language,.mobile-admin{display:block;margin-top:25px}
+	}
+	@media(max-width:25rem){.mobile-panel{padding:0}.mobile-panel__sheet{width:100%;height:100%;max-height:none}.mobile-panel__head{min-height:66px}.mobile-panel__brand{width:180px}}
+	@media(prefers-reduced-motion:reduce){.mobile-submenu-toggle span{transition:none}}
+</style>

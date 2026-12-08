@@ -1,0 +1,12 @@
+# Project-level Codex defaults.
+# Keep model/provider selection at user or managed scope so this repository
+# does not become stale when the preferred model changes.
+
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+project_root_markers = [".git", "package.json"]
+
+[sandbox_workspace_write]
+# Platform work regularly needs official documentation and package registries.
+# Disable this locally if a task must run without outbound network access.
+network_access = true

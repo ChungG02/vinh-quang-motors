@@ -1,0 +1,279 @@
+---
+import type { MediaValue } from "emdash";
+import { Image } from "emdash/ui";
+import type { BreadcrumbItemData } from "@components/navigation";
+import { Breadcrumbs } from "@components/navigation";
+import type { PostCardDataProps } from "@components/post";
+import { Container } from "@structure";
+
+interface QuestionItem extends PostCardDataProps {
+	filterTags: readonly string[];
+	searchText: string;
+}
+
+interface ActionLink {
+	title: string;
+	excerpt?: string | null;
+	href: string;
+}
+
+interface Props {
+	title: string;
+	summary: string;
+	heroImage?: MediaValue | string | null;
+	questions?: readonly QuestionItem[];
+	breadcrumbs?: readonly BreadcrumbItemData[];
+	askQuestion?: ActionLink | null;
+	appointment?: ActionLink | null;
+	breadcrumbLabel: string;
+	readQuestionLabel: string;
+	bookInspectionLabel: string;
+}
+
+const {
+	title,
+	summary,
+	heroImage,
+	questions = [],
+	breadcrumbs = [],
+	askQuestion,
+	appointment,
+	breadcrumbLabel,
+	readQuestionLabel,
+	bookInspectionLabel,
+} = Astro.props;
+
+const filters = [
+	{ key: "all", label: "Tất cả" },
+	{ key: "hop-so", label: "Hộp số" },
+	{ key: "dong-co", label: "Động cơ" },
+	{ key: "dieu-hoa", label: "Điều hòa" },
+	{ key: "phanh", label: "Phanh" },
+	{ key: "lam-mat", label: "Làm mát" },
+] as const;
+---
+
+<article class="question-archive">
+	<section class="question-hero">
+		{heroImage && <div class="question-hero__media"><Image image={heroImage} /></div>}
+		<Container width="wide" class="question-hero__inner">
+			<Breadcrumbs label={breadcrumbLabel} items={breadcrumbs} />
+			<h1>{title}</h1>
+			<p>{summary}</p>
+		</Container>
+	</section>
+
+	<section class="question-library" data-question-library>
+		<Container width="wide">
+			<div class="question-library__intro">
+				<div>
+					<p class="eyebrow">TÌM HIỂU VẤN ĐỀ CỦA XE</p>
+					<h2>Hỏi đáp kỹ thuật, dễ tìm và dễ đọc.</h2>
+					<p>Tra cứu những bài hỏi đáp thực tế từ kho nội dung của Vinh Quang theo vấn đề bạn quan tâm.</p>
+				</div>
+
+				<form class="question-search" role="search" data-question-search-form>
+					<label class="sr-only" for="question-search-input">Tìm câu hỏi kỹ thuật</label>
+					<input id="question-search-input" type="search" placeholder="Tìm kiếm tình trạng xe, hãng xe, lỗi..." data-question-search />
+					<button type="submit">TRA CỨU</button>
+				</form>
+			</div>
+
+			<div class="question-filters" aria-label="Lọc câu hỏi theo hệ thống xe">
+				{filters.map((filter, index) => (
+					<button
+						type="button"
+						class:list={["question-filter", index === 0 && "is-active"]}
+						data-question-filter={filter.key}
+						aria-pressed={index === 0 ? "true" : "false"}
+					>
+						{filter.label}
+					</button>
+				))}
+			</div>
+
+			<div class="question-toolbar">
+				<span data-question-count>Hiển thị {questions.length} câu hỏi</span>
+				{askQuestion && <a class="button button--dark" href={askQuestion.href}>GỬI CÂU HỎI <span aria-hidden="true">↗</span></a>}
+			</div>
+
+			<div class="question-list">
+				{questions.map((question) => (
+					<article
+						class="question-card"
+						data-question-item
+						data-search={question.searchText}
+						data-tags={question.filterTags.join(" ")}
+					>
+						<div>
+							<div class="question-card__meta">
+								{question.published && <time datetime={question.published.datetime}>{question.published.label}</time>}
+								<span>{question.categories?.[0]?.label ?? title}</span>
+							</div>
+							<h3><a href={question.href}>{question.title}</a></h3>
+							{question.excerpt && <p>{question.excerpt}</p>}
+						</div>
+						<a class="question-card__arrow" href={question.href} aria-label={`${readQuestionLabel}: ${question.title}`}>↗</a>
+					</article>
+				))}
+			</div>
+
+			<div class="question-empty" data-question-empty hidden>
+				<strong>Không tìm thấy câu hỏi phù hợp</strong>
+				<span>Hãy thử từ khóa khác hoặc chọn “Tất cả”.</span>
+			</div>
+
+			{askQuestion?.excerpt && <p class="question-source-note">{askQuestion.excerpt}</p>}
+		</Container>
+	</section>
+
+	{appointment && (
+		<section class="question-cta">
+			<Container width="wide" class="question-cta__inner">
+				<div>
+					<h2>Chiếc xe của bạn cần được kiểm tra?</h2>
+					{appointment.excerpt && <p>{appointment.excerpt}</p>}
+				</div>
+				<a class="button button--primary" href={appointment.href}>{bookInspectionLabel} <span aria-hidden="true">↗</span></a>
+			</Container>
+		</section>
+	)}
+</article>
+
+<script>
+	document.querySelectorAll<HTMLElement>("[data-question-library]").forEach((root) => {
+		const form = root.querySelector<HTMLFormElement>("[data-question-search-form]");
+		const input = root.querySelector<HTMLInputElement>("[data-question-search]");
+		const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-question-filter]")];
+		const items = [...root.querySelectorAll<HTMLElement>("[data-question-item]")];
+		const count = root.querySelector<HTMLElement>("[data-question-count]");
+		const empty = root.querySelector<HTMLElement>("[data-question-empty]");
+		let activeFilter = "all";
+
+		const normalize = (value: string) => value
+			.normalize("NFD")
+			.replace(/\p{Diacritic}/gu, "")
+			.toLocaleLowerCase("vi")
+			.trim();
+
+		const update = () => {
+			const query = normalize(input?.value ?? "");
+			let visible = 0;
+
+			items.forEach((item) => {
+				const matchesQuery = !query || normalize(item.dataset.search ?? "").includes(query);
+				const tags = (item.dataset.tags ?? "").split(/\s+/).filter(Boolean);
+				const matchesFilter = activeFilter === "all" || tags.includes(activeFilter);
+				const show = matchesQuery && matchesFilter;
+				item.hidden = !show;
+				if (show) visible += 1;
+			});
+
+			if (count) count.textContent = `Hiển thị ${visible} câu hỏi`;
+			if (empty) empty.hidden = visible > 0;
+		};
+
+		buttons.forEach((button) => button.addEventListener("click", () => {
+			activeFilter = button.dataset.questionFilter ?? "all";
+			buttons.forEach((candidate) => {
+				const active = candidate === button;
+				candidate.classList.toggle("is-active", active);
+				candidate.setAttribute("aria-pressed", String(active));
+			});
+			update();
+		}));
+
+		input?.addEventListener("input", update);
+		form?.addEventListener("submit", (event) => {
+			event.preventDefault();
+			update();
+			input?.focus();
+		});
+	});
+</script>
+
+<style>
+	.question-hero {
+		position: relative;
+		min-height: 15.3125rem;
+		overflow: hidden;
+		color: #fff;
+		background: var(--vq-coal);
+	}
+
+	.question-hero__media {
+		position: absolute;
+		inset: 0 0 0 auto;
+		width: 45%;
+		opacity: .19;
+		-webkit-mask-image: linear-gradient(90deg, transparent, #000);
+		mask-image: linear-gradient(90deg, transparent, #000);
+	}
+
+	.question-hero__media :global(img) { width: 100%; height: 100%; object-fit: cover; }
+	.question-hero__inner { position: relative; z-index: 1; padding-block: 2.9375rem; }
+	.question-hero :global(.breadcrumbs) { --breadcrumbs-color: #aebcc7; --breadcrumbs-current-color: #fff; --breadcrumbs-link-hover-color: #fff; --breadcrumbs-separator-color: #f05350; }
+	.question-hero h1 { max-width: 56.25rem; margin: .75rem 0 .8125rem; font-size: clamp(2.1875rem,4vw,3.4375rem); font-weight: 900; }
+	.question-hero__inner > p { max-width: 41.25rem; margin: 0; color: #d0d9df; font-size: .875rem; }
+
+	.question-library { padding-block: 3.125rem; background: var(--vq-soft); }
+	.question-library__intro { display: grid; grid-template-columns: 1fr 1fr; gap: 2.625rem; align-items: center; margin-bottom: 2.1875rem; }
+	.question-library__intro h2 { max-width: 36rem; margin: .8125rem 0 1.35rem; font-size: clamp(1.8125rem,3.25vw,2.8125rem); font-weight: 900; }
+	.question-library__intro > div > p:last-child { max-width: 38rem; margin: 0; font-size: .8125rem; line-height: 1.9; }
+
+	.question-search { display: grid; grid-template-columns: minmax(0,1fr) auto; min-height: 3.25rem; background: #fff; box-shadow: 0 2px 10px #00000008; }
+	.question-search input { min-width: 0; padding: 0 1.25rem; background: #fff; border: 0; font-size: .75rem; }
+	.question-search button { padding-inline: 1.5rem; color: #fff; background: var(--vq-red); border: 0; font-size: .7rem; font-weight: 800; }
+
+	.question-filters { display: flex; flex-wrap: wrap; gap: .625rem; margin-bottom: 1.75rem; }
+	.question-filter { padding: .5625rem .8125rem; color: var(--vq-muted); background: #fff; border: 1px solid #dde0e2; font-size: .6875rem; font-weight: 700; }
+	.question-filter:hover,.question-filter.is-active { color: #fff; background: var(--vq-coal); border-color: var(--vq-coal); }
+
+	.question-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.6875rem; }
+	.question-toolbar > span { color: var(--vq-muted); font-size: .75rem; }
+	.question-toolbar .button { color: #fff; }
+	.question-list { display: grid; gap: .8125rem; }
+
+	.question-card { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 1.75rem; align-items: center; padding: 1.5625rem 1.75rem; background: #fff; border: 1px solid var(--vq-line); }
+	.question-card__meta { display: flex; flex-wrap: wrap; gap: .9375rem; color: #7c8992; font-size: .625rem; }
+	.question-card h3 { margin: .3125rem 0 .625rem; font-size: 1.125rem; font-weight: 800; letter-spacing: -.035em; }
+	.question-card h3 a,.question-card__arrow { text-decoration: none; }
+	.question-card h3 a:hover { color: var(--vq-red); }
+	.question-card p { margin: 0; display: -webkit-box; overflow: hidden; color: var(--vq-muted); font-size: .75rem; line-height: 1.8; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+	.question-card__arrow { width: 2.4375rem; height: 2.4375rem; display: grid; place-items: center; border: 1px solid #d9dddf; border-radius: 50%; }
+	.question-card:hover .question-card__arrow { color: #fff; background: var(--vq-red); border-color: var(--vq-red); }
+	.question-card[hidden] { display: none; }
+
+	.question-empty { padding: 3.75rem 1.25rem; color: var(--vq-muted); background: #fff; text-align: center; }
+	.question-empty strong { display: block; margin-bottom: .625rem; color: var(--vq-ink); font-size: 1.25rem; }
+	.question-empty span { font-size: .8125rem; }
+	.question-source-note { margin: 1.375rem 0 0; color: #85919b; font-size: .6875rem; }
+
+	.question-cta { padding-block: 2rem; color: #fff; background: var(--vq-coal); }
+	.question-cta__inner { display: flex; align-items: center; justify-content: space-between; gap: 1.625rem; }
+	.question-cta h2 { margin: 0; font-size: 1.625rem; }
+	.question-cta p { max-width: 46rem; margin: .5rem 0 0; color: #aab6bf; font-size: .75rem; }
+	.question-cta .button { color: #fff; }
+
+	@media (max-width: 56.25rem) {
+		.question-library__intro { grid-template-columns: 1fr; gap: 2rem; }
+	}
+
+	@media (max-width: 37.5rem) {
+		.question-hero { min-height: 0; }
+		.question-hero__media { width: 100%; opacity: .1; }
+		.question-hero__inner { padding-block: 2rem 2.0625rem; }
+		.question-hero h1 { font-size: 2.25rem; }
+		.question-library { padding-block: 2.3125rem; }
+		.question-library__intro { margin-bottom: 1.75rem; }
+		.question-library__intro h2 { font-size: 1.9375rem; }
+		.question-search button { padding-inline: .75rem; }
+		.question-toolbar { align-items: stretch; flex-direction: column; }
+		.question-toolbar .button { width: 100%; }
+		.question-card { gap: .625rem; padding: 1.25rem 1.1875rem; }
+		.question-card h3 { font-size: .9375rem; }
+		.question-card__arrow { width: 1.875rem; height: 1.875rem; }
+		.question-cta__inner { align-items: stretch; flex-direction: column; }
+		.question-cta .button { width: 100%; }
+	}
+</style>

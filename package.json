@@ -1,0 +1,54 @@
+{
+  "name": "platform-web-emdash",
+  "version": "0.0.3",
+  "private": true,
+  "type": "module",
+  "emdash": {
+    "label": "Blog",
+    "seed": "seed/seed.json"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "deploy": "astro build && wrangler deploy",
+    "typecheck": "astro check",
+    "verify:baseline": "node scripts/verify-baseline.mjs",
+    "seed:validate": "emdash seed seed/seed.json --validate",
+    "verify:foundation": "node scripts/verify-presentation-foundation.mjs",
+    "verify:inventory": "node scripts/verify-platform-inventory.mjs",
+    "verify:self-test": "node scripts/verify-self-test.mjs",
+    "verify:architecture": "node scripts/verify-platform-architecture.mjs",
+    "verify:architecture:strict": "node scripts/verify-platform-architecture.mjs --strict-imports",
+    "verify:platform": "node scripts/verify-platform.mjs",
+    "verify:platform:quick": "node scripts/verify-platform.mjs --quick",
+    "verify:platform:strict": "node scripts/verify-platform.mjs --strict-imports --self-test",
+    "verify:smoke": "node scripts/verify-runtime-smoke.mjs",
+    "verify:parser-parity": "node scripts/verify-import-parser-parity.mjs",
+    "verify:architecture:ast": "node scripts/verify-platform-architecture.mjs --strict-imports --import-parser=ast",
+    "verify:platform:ast": "node scripts/verify-platform.mjs --strict-imports --self-test --import-parser=ast",
+    "verify:structure": "node scripts/verify-structure-contracts.mjs",
+    "verify:advisories": "node scripts/verify-advisories.mjs",
+    "verify:changed": "node scripts/verify-changed.mjs",
+    "analyze:unused": "knip --cache --no-progress --reporter compact --no-exit-code"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^14.3.1",
+    "@astrojs/react": "^6.0.5",
+    "@emdash-cms/cloudflare": "^1.1.0",
+    "astro": "^7.3.2",
+    "emdash": "^1.1.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.10",
+    "@astrojs/compiler-rs": "0.4.0",
+    "@cloudflare/workers-types": "^5.20261003.1",
+    "knip": "6.39.0",
+    "sharp": "^0.35.6",
+    "typescript": "6.0.3",
+    "wrangler": "^4.147.0"
+  },
+  "packageManager": "pnpm@11.9.0+sha512.bd682d5d03fe525ef7c9fd6780c6884d1e756ac4c9c9fe00c538782824310dcf90e3ddc4f53835f06dfaebd5085e41855e0bcbb3b60de2ac5bbab89e5036f03b"
+}

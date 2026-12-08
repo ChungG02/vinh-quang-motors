@@ -1,0 +1,50 @@
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output and cache
+dist/
+.astro/
+.wrangler/
+.cache/
+.vite/
+.turbo/
+.temp/
+.tmp/
+
+# Temporary files generated during development
+.tmp-*
+tmp-*
+*.tmp
+
+# Local databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+
+# Environment and credentials
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.mcp.json
+
+# Logs
+*.log
+
+# Backup archives
+*.zip
+*.rar
+*.7z
+*.tar.gz
+
+# Operating system
+.DS_Store
+Thumbs.db

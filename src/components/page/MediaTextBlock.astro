@@ -1,0 +1,30 @@
+---
+import { Image, type BlockComponentProps } from "emdash/ui";
+import type { PageLayoutBlock } from "../../../emdash-env";
+import { Prose } from "@components/content";
+import { Container, Section, Split, Stack } from "@structure";
+
+type Value = Extract<PageLayoutBlock, { _type: "media_text" }>;
+type Props = BlockComponentProps<Value>;
+const { value } = Astro.props;
+const imageFirst = value.image_position === "left";
+---
+
+<Section space="lg" class="page-block">
+	<Container width="wide">
+		<Split ratio="1:1" gap="lg" align="center">
+			<div slot={imageFirst ? "start" : "end"} class="media">
+				{value.image && <Image image={value.image} />}
+			</div>
+			<Stack slot={imageFirst ? "end" : "start"} gap="sm">
+				<h2>{value.heading}</h2>
+				{value.body && <Prose content={value.body} />}
+			</Stack>
+		</Split>
+	</Container>
+</Section>
+
+<style>
+	h2 { margin: 0; }
+	.media :global(img) { display: block; width: 100%; height: auto; border-radius: var(--radius-lg); }
+</style>

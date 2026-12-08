@@ -1,0 +1,104 @@
+---
+import { decodeSlug } from "emdash";
+import Base from "@layouts/Base.astro";
+import { toPostCardProps } from "@components/post";
+import { loadListing } from "@queries/listing";
+import { loadTerm } from "@queries/term";
+import TaxonomyArchive from "@site/compositions/TaxonomyArchive.astro";
+import { createDateFormatter, resolveSiteLocale } from "@site/config/locale";
+import { getSiteMessages } from "@site/config/messages";
+import { entryHref, termHref, toTermLinks } from "@site/config/url-policy";
+
+const locale = resolveSiteLocale(Astro.currentLocale);
+const messages = getSiteMessages(locale);
+const formatDate = createDateFormatter(locale);
+const slug = decodeSlug(Astro.params.slug);
+
+if (!slug) return new Response(null, { status: 404 });
+
+const {
+	term,
+	error: termError,
+	cacheHint: termCacheHint,
+} = await loadTerm("tag", slug, { locale });
+
+if (termError) {
+	console.error(`[tag:${locale}:${slug}] Failed to load term:`, termError);
+	return new Response("Unable to load tag", { status: 500 });
+}
+
+if (!term) return new Response(null, { status: 404 });
+
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+const tagHref = termHref("tag", term, locale);
+
+const postListing = await loadListing("posts", {
+	locale,
+	where: { tag: term.slug },
+	orderBy: { published_at: "desc" },
+	limit: 20,
+	cursor,
+	includeTerms: ["category", "tag"],
+});
+
+if (postListing.error) {
+	console.error(`[tag:${locale}:${term.slug}] Failed to load tagged posts:`, postListing.error);
+	return new Response("Unable to load tagged content", { status: 500 });
+}
+
+if (Astro.cache?.enabled) {
+	Astro.cache.set(termCacheHint);
+	Astro.cache.set(postListing.cacheHint);
+}
+
+const postCards = postListing.entries.map((post) =>
+	toPostCardProps(post, {
+		href: entryHref("posts", post, locale),
+		categories: toTermLinks(
+			"category",
+			postListing.getTerms("category", post.data.id),
+			locale,
+		),
+		tags: toTermLinks(
+			"tag",
+			postListing.getTerms("tag", post.data.id),
+			locale,
+		),
+		formatDate,
+	}),
+);
+
+const postFirstHref = cursor ? tagHref : undefined;
+const postNextHref = postListing.nextCursor
+	? `${tagHref}?cursor=${encodeURIComponent(postListing.nextCursor)}`
+	: undefined;
+
+const sections = [
+	{
+		kind: "posts" as const,
+		items: postCards,
+		pagination:
+			postFirstHref || postNextHref
+				? {
+						ariaLabel: messages.taxonomy.tag.postPagination,
+						firstHref: postFirstHref,
+						nextHref: postNextHref,
+					}
+				: undefined,
+	},
+];
+---
+
+<Base
+	title={messages.taxonomy.tag.title(term.label)}
+	description={messages.taxonomy.tag.description(term.label)}
+>
+	<TaxonomyArchive
+		taxonomy="tag"
+		label={term.label}
+		{sections}
+		emptyMessage={messages.taxonomy.tag.empty}
+		labels={messages.taxonomy}
+		postLabels={messages.posts}
+	/>
+</Base>

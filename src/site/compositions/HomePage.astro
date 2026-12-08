@@ -1,0 +1,447 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import type { MediaValue, PortableTextBlock } from "emdash";
+import { Image } from "emdash/ui";
+import type { PostCardDataProps } from "@components/post";
+import { Container } from "@structure";
+
+interface PageCard {
+	id: string;
+	title: string;
+	excerpt?: string | null;
+	featuredImage?: MediaValue | string | null;
+	contentImages?: readonly (MediaValue | string)[];
+	content?: PortableTextBlock[];
+	layout?: readonly unknown[];
+	href: string;
+	ctaLabel?: string | null;
+	titleEdit?: HTMLAttributes<"h1">;
+	excerptEdit?: HTMLAttributes<"p">;
+	imageEdit?: HTMLAttributes<"div">;
+	contentEdit?: HTMLAttributes<"div">;
+	layoutEdit?: HTMLAttributes<"div">;
+}
+
+interface LinkItem { label: string; href: string; }
+interface GalleryItem { image: MediaValue | string; label: string; href: string; }
+interface ProofItem { title: string; summary: string; }
+interface ContactInfo { address?: string | null; phone?: string | null; telHref?: string | null; }
+interface HomeSectionBlock {
+	_type?: string;
+	section?: "hero" | "proof" | "services" | "process" | "gallery" | "about" | "questions" | "news" | "cta";
+	enabled?: boolean;
+	eyebrow?: string | null;
+	title?: string | null;
+	summary?: string | null;
+	image?: MediaValue | string | null;
+	primary_label?: string | null;
+	primary_url?: string | null;
+	secondary_label?: string | null;
+	secondary_url?: string | null;
+	item_limit?: number | null;
+}
+
+interface Labels {
+	heroTitle: string;
+	viewSolutions: string;
+	readKnowledge: string;
+	productsEyebrow: string;
+	productsTitle: string;
+	productsSummary: string;
+	allSolutions: string;
+	aboutEyebrow: string;
+	learnMore: string;
+	postsEyebrow: string;
+	postsTitle: string;
+	postsSummary: string;
+	allPosts: string;
+	featuredPosts: string;
+	openPost: string;
+	exploreEyebrow: string;
+	exploreTitle: string;
+	exploreSummary: string;
+	taxonomyNavigation: string;
+	categoriesTab: string;
+	typesTab: string;
+	tagsTab: string;
+}
+
+interface PostLabels {
+	author: string;
+	published: string;
+	readingTime: string;
+	readingTimeUnit: string;
+	category: string;
+	tags: string;
+}
+
+interface Props {
+	siteTitle: string;
+	siteTagline?: string | null;
+	home?: PageCard | null;
+	servicePage?: PageCard | null;
+	homeLayout?: readonly HomeSectionBlock[];
+	siteLogoUrl?: string | null;
+	about?: PageCard | null;
+	process?: PageCard | null;
+	questionsPage?: PageCard | null;
+	appointment?: PageCard | null;
+	contact?: PageCard | null;
+	featuredPages?: readonly PageCard[];
+	brands?: readonly string[];
+	galleryItems?: readonly GalleryItem[];
+	aboutImage?: MediaValue | string | null;
+	proofItems?: readonly ProofItem[];
+	contactInfo?: ContactInfo;
+	posts?: readonly PostCardDataProps[];
+	questions?: readonly PostCardDataProps[];
+	categories?: readonly LinkItem[];
+	postsIndexHref: string;
+	searchHref: string;
+	labels: Labels;
+	postLabels: PostLabels;
+}
+
+const {
+	siteTitle,
+	siteTagline,
+	home,
+	servicePage,
+	homeLayout = [],
+	siteLogoUrl,
+	about,
+	process,
+	questionsPage,
+	appointment,
+	contact,
+	featuredPages = [],
+	brands = [],
+	galleryItems = [],
+	aboutImage,
+	proofItems = [],
+	contactInfo = {},
+	posts = [],
+	questions = [],
+	categories = [],
+	postsIndexHref,
+	searchHref,
+	labels,
+} = Astro.props;
+
+type TextSpan = { text?: string; marks?: string[] };
+type TextBlock = PortableTextBlock & { _type?: string; style?: string; children?: TextSpan[] };
+
+function blockText(block: PortableTextBlock | undefined) {
+	const candidate = block as TextBlock | undefined;
+	if (candidate?._type !== "block" || !Array.isArray(candidate.children)) return "";
+	return candidate.children.map((child) => child.text ?? "").join("").replace(/\s+/g, " ").trim();
+}
+
+function processStep(block: PortableTextBlock) {
+	const candidate = block as TextBlock;
+	if (candidate._type !== "block" || !Array.isArray(candidate.children)) return null;
+	const titleSpan = candidate.children.find((child) => child.marks?.includes("strong") && /^Bước\s+\d+/i.test(child.text ?? ""));
+	if (!titleSpan?.text) return null;
+	const [stepLabel, stepTitle] = titleSpan.text.split(":", 2).map((part) => part.trim());
+	const summary = candidate.children.filter((child) => child !== titleSpan).map((child) => child.text ?? "").join(" ").replace(/\s+/g, " ").trim();
+	return { label: stepLabel || titleSpan.text, title: stepTitle || titleSpan.text, summary };
+}
+
+const homeSections: { title: string; summary: string }[] = [];
+for (let index = 0; index < (home?.content?.length ?? 0); index += 1) {
+	const block = home!.content![index] as TextBlock;
+	if (block.style !== "h2") continue;
+	const title = blockText(block);
+	const summary = blockText(home!.content![index + 1]);
+	if (title) homeSections.push({ title, summary });
+}
+
+const availableJourneySteps = (process?.content ?? []).map(processStep).filter((step): step is NonNullable<typeof step> => Boolean(step));
+const configuredSections = homeLayout.filter((block) => block?._type === "home_section" && block.section);
+function sectionConfig(section: NonNullable<HomeSectionBlock["section"]>, fallbackOrder: number): HomeSectionBlock & { order: number; enabled: boolean } {
+	const configured = configuredSections.find((block) => block.section === section);
+	return { ...configured, section, order: configured ? configuredSections.indexOf(configured) : fallbackOrder, enabled: configured?.enabled !== false };
+}
+const heroSection = sectionConfig("hero", 0);
+const proofSection = sectionConfig("proof", 1);
+const servicesSection = sectionConfig("services", 2);
+const processSection = sectionConfig("process", 3);
+const gallerySection = sectionConfig("gallery", 4);
+const aboutSection = sectionConfig("about", 5);
+const questionsSection = sectionConfig("questions", 6);
+const newsSection = sectionConfig("news", 7);
+const ctaSection = sectionConfig("cta", 8);
+const journeySteps = availableJourneySteps.slice(0, Math.max(1, processSection.item_limit ?? 5));
+const sectionStyle = (section: { order: number }) => `order:${section.order}`;
+const heroImage = heroSection.image ?? galleryItems[0]?.image ?? about?.featuredImage;
+const serviceSection = homeSections.at(-1);
+const questionsHref = questionsPage?.href ?? postsIndexHref;
+const cityLabel = contactInfo.address?.match(/Hà Nội/i)?.[0] ?? "Hà Nội";
+const iconSlugs: Record<string, string> = {
+	Toyota: "toyota", Honda: "honda", Ford: "ford", Nissan: "nissan", Kia: "kia",
+	Suzuki: "suzuki", Isuzu: "isuzu", Mitsubishi: "mitsubishi",
+};
+---
+
+<div class="vq-home">
+	<section class="hero" hidden={!heroSection.enabled} style={sectionStyle(heroSection)}>
+		<div class="hero-media" {...(about?.contentEdit ?? {})}>{heroImage && <Image image={heroImage} />}</div>
+		<div class="hero-motif" aria-hidden="true"></div>
+		<Container width="wide" class="hero-container">
+			<div class="hero-copy">
+				<p class="home-eyebrow home-eyebrow--light" {...(home?.titleEdit ?? {})}>{heroSection.eyebrow ?? home?.title ?? siteTitle}</p>
+				<h1><span {...(servicePage?.titleEdit ?? {})}>{servicePage?.title ?? labels.heroTitle}</span> <span class="accent">tại {cityLabel}.</span></h1>
+				<p class="hero-summary" {...(home?.excerptEdit ?? {})}>{heroSection.summary ?? home?.excerpt ?? siteTagline}</p>
+				<div class="hero-buttons">
+					{(heroSection.primary_url || appointment) && <a class="home-button home-button--primary" href={heroSection.primary_url ?? appointment!.href}>{heroSection.primary_label ?? appointment?.title}<span aria-hidden="true">↗</span></a>}
+					{(heroSection.secondary_url || servicePage) && <a class="home-button home-button--ghost" href={heroSection.secondary_url ?? servicePage!.href}>{heroSection.secondary_label ?? labels.viewSolutions}<span aria-hidden="true">↗</span></a>}
+				</div>
+			</div>
+
+			{brands.length > 0 && (
+				<div class="brand-orbit" aria-label={`Các hãng xe trong ${siteTitle}`}>
+					<div class="brand-orbit__dial" aria-hidden="true">
+						{brands.slice(0, 8).map((brand) => (
+							<span class="orbit-slot"><span class="orbit-chip">
+								{iconSlugs[brand] && <img class="orbit-brand-icon" src={`https://cdn.jsdelivr.net/npm/simple-icons@15.16.0/icons/${iconSlugs[brand]}.svg`} alt="" loading="lazy" />}
+								<span class="orbit-name">{brand.toUpperCase()}</span>
+							</span></span>
+						))}
+					</div>
+					<div class="brand-orbit__center"><img src={siteLogoUrl || "/logo-vinh-quang.png"} alt={siteTitle} /><span>{siteTagline}</span></div>
+					<button class="orbit-control" data-orbit-toggle type="button" aria-pressed="false">Ⅱ &nbsp; Tạm dừng vòng xoay</button>
+				</div>
+			)}
+			<a class="hero-scroll-cue" href="#dich-vu">{labels.viewSolutions} <span aria-hidden="true">↓</span></a>
+		</Container>
+	</section>
+
+	{proofItems.length > 0 && (
+		<section class="proof-band" hidden={!proofSection.enabled} style={sectionStyle(proofSection)} aria-label="Thông tin nổi bật">
+			<Container width="wide" class="proof-flex">
+				{proofItems.slice(0, 4).map((item, index) => (
+					<div class="proof">
+						<span class="proof-icon" aria-hidden="true">
+							{index === 0 && <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 6v6l4 2"></path></svg>}
+							{index === 1 && <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5L12 2 4 5v7c0 6 8 10 8 10Z"></path><path d="m8 12 3 3 5-6"></path></svg>}
+							{index === 2 && <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M3 15 6 8h12l3 7v4H3v-4ZM6 8l2-3h8l2 3"></path><path d="M6 19v2m12-2v2M7 15h.01M17 15h.01"></path></svg>}
+							{index === 3 && <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="m13 7 4 4 4-4a5 5 0 0 1-7 7l-7 7-4-4 7-7a5 5 0 0 1 3-7Z"></path></svg>}
+						</span>
+						<div><strong>{item.title}</strong><span>{item.summary}</span></div>
+					</div>
+				))}
+			</Container>
+		</section>
+	)}
+
+	{featuredPages.length > 0 && servicesSection.enabled && (
+		<section class="home-section" id="dich-vu" style={sectionStyle(servicesSection)}>
+			<Container width="wide">
+				<header class="section-head">
+					<div><p class="home-eyebrow">{servicesSection.eyebrow ?? labels.productsEyebrow}</p><h2>{servicesSection.title ?? serviceSection?.title ?? labels.productsTitle}</h2>{servicesSection.summary && <p>{servicesSection.summary}</p>}</div>
+					{(servicesSection.primary_url || servicePage) && <a class="home-button home-button--outline" href={servicesSection.primary_url ?? servicePage!.href}>{servicesSection.primary_label ?? labels.allSolutions}<span aria-hidden="true">↗</span></a>}
+				</header>
+				<div class="service-grid">
+					{featuredPages.slice(0, servicesSection.item_limit ?? 6).map((page, index) => (
+						<a class:list={["service-card", (index === 0 || index === 5) && "feature"]} href={page.href}>
+							<div class="card-media" {...(page.imageEdit ?? page.contentEdit ?? {})}>{page.featuredImage && <Image image={page.featuredImage} />}</div>
+							<div class="service-top"><span class="service-number">{String(index + 1).padStart(2, "0")}</span><span class="service-arrow" aria-hidden="true">↗</span></div>
+							<div class="service-copy"><h3 {...(page.titleEdit ?? {})}>{page.title}</h3>{page.excerpt && <p {...(page.excerptEdit ?? {})}>{page.excerpt}</p>}<span class="service-cta">{page.ctaLabel ?? "Xem dịch vụ"} <span aria-hidden="true">↗</span></span></div>
+						</a>
+					))}
+				</div>
+			</Container>
+		</section>
+	)}
+
+	{process && journeySteps.length > 0 && processSection.enabled && (
+		<section class="home-section journey-section" style={sectionStyle(processSection)}>
+			<Container width="wide">
+				<header class="section-head">
+					<div><p class="home-eyebrow">{processSection.eyebrow ?? "Hành trình dịch vụ"}</p><h2 {...(process.titleEdit ?? {})}>{processSection.title ?? process.title}</h2></div>
+					<a class="home-button home-button--outline" href={processSection.primary_url ?? process.href}>{processSection.primary_label ?? labels.learnMore}<span aria-hidden="true">↗</span></a>
+				</header>
+				<div class="vq-journey" data-journey style="--journey-progress:0%">
+					<div class="journey-route" aria-hidden="true">
+						<span class="journey-line"></span><span class="journey-line-fill"></span>
+						{journeySteps.map((_, index) => <span class:list={["journey-stop", index === 0 && "is-active"]} style={`--stage:${index / Math.max(1, journeySteps.length - 1) * 100}%`}></span>)}
+						<span class="journey-car"><svg fill="none" viewBox="0 0 56 28"><path d="M8 18 13 8c1-2 3-3 6-3h18c3 0 5 1 6 3l5 10v5H8v-5Z" stroke="currentColor" stroke-width="2.2"></path><path d="M15 12h26M15 23v2m26-2v2" stroke="currentColor" stroke-width="2"></path><circle cx="17" cy="22" fill="currentColor" r="3"></circle><circle cx="40" cy="22" fill="currentColor" r="3"></circle></svg></span>
+					</div>
+					<div class="journey-cards" style={`--journey-columns:${journeySteps.length}`}>
+						{journeySteps.map((step, index) => (
+							<button class:list={["journey-step", index === 0 && "is-active"]} type="button" data-journey-stage={index} aria-pressed={index === 0 ? "true" : "false"}>
+								<span class="stage-no">{String(index + 1).padStart(2, "0")} / {step.label.replace(/^Bước\s*\d+\s*/i, "").toUpperCase() || "DỊCH VỤ"}</span>
+								<span class="stage-icon" aria-hidden="true">
+									{index === 0 && <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M5 3v4M19 3v4M4 9h16M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"></path><path d="m8 15 3 3 5-6"></path></svg>}
+									{index === 1 && <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="m5 16-1 2v2M19 16l1 2v2M5 16l2-7a3 3 0 0 1 3-2h4a3 3 0 0 1 3 2l2 7M4 16h16M7 16h.01M17 16h.01"></path></svg>}
+									{index === 2 && <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="m14 7 3 3 4-4a5 5 0 0 1-7 7l-7 7-3-3 7-7a5 5 0 0 1 3-7Z"></path></svg>}
+									{index === 3 && <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M8 12l3 3 5-6"></path><circle cx="12" cy="12" r="9"></circle></svg>}
+								</span>
+								<strong>{step.title}</strong><small>{step.summary}</small>
+							</button>
+						))}
+					</div>
+					<div class="journey-note"><span>{process.excerpt}</span><a href={process.href}>{labels.learnMore} ↗</a></div>
+				</div>
+			</Container>
+		</section>
+	)}
+
+	{galleryItems.length > 0 && gallerySection.enabled && (
+		<section class="home-section" style={sectionStyle(gallerySection)}>
+			<Container width="wide">
+				<header class="section-head"><div><p class="home-eyebrow">{gallerySection.eyebrow ?? "Hình ảnh tư liệu"}</p><h2>{gallerySection.title ?? homeSections[0]?.title ?? about?.title}</h2></div></header>
+				<div class="gallery">
+					{galleryItems.slice(0, gallerySection.item_limit ?? 3).map((item) => (
+						<button class="photo-frame" type="button" data-zoomable data-caption={item.label} title="Bấm để xem ảnh lớn"><Image image={item.image} /><span class="photo-label">{item.label}</span></button>
+					))}
+				</div>
+			</Container>
+		</section>
+	)}
+
+	{about && aboutSection.enabled && (
+		<section class="home-section" style={sectionStyle(aboutSection)}>
+			<Container width="wide" class="about-split">
+				<div class="photo-frame tall" {...(about.contentEdit ?? {})}>{(aboutImage ?? about.featuredImage) && <Image image={aboutImage ?? about.featuredImage!} />}<span class="photo-label">{about.title}</span></div>
+				<div class="about-copy">
+					<p class="home-eyebrow">{aboutSection.eyebrow ?? labels.aboutEyebrow}</p>
+					<h2 {...(about.titleEdit ?? {})}>{aboutSection.title ?? about.title}</h2>
+					<p class="lead" {...(about.excerptEdit ?? {})}>{aboutSection.summary ?? about.excerpt}</p>
+					<ul class="side-list">{homeSections.slice(0, 3).map((section) => <li>{section.title}</li>)}</ul>
+					<a class="home-button home-button--dark" href={aboutSection.primary_url ?? about.href}>{aboutSection.primary_label ?? labels.learnMore}<span aria-hidden="true">↗</span></a>
+				</div>
+			</Container>
+		</section>
+	)}
+
+	{questions.length > 0 && questionsSection.enabled && (
+		<section class="home-section search-feature" style={sectionStyle(questionsSection)}>
+			<Container width="wide" class="search-layout">
+				<div>
+					<p class="home-eyebrow home-eyebrow--light">{labels.exploreEyebrow}</p>
+					<h2>{questionsPage?.title ?? labels.exploreTitle}</h2>
+					<p>{questionsPage?.excerpt ?? labels.exploreSummary}</p>
+					<form action={searchHref} class="search-form" method="get" role="search"><input aria-label={labels.exploreTitle} name="q" placeholder="Ví dụ: Hộp số bị giật, xe khó nổ..." required /><button type="submit">TÌM KIẾM ↗</button></form>
+					<nav class="chips" aria-label={labels.taxonomyNavigation}>{categories.slice(0, 4).map((item) => <a class="chip" href={item.href}>{item.label}</a>)}</nav>
+				</div>
+				<div class="topic-paper">
+					<div class="topic-label">CÂU HỎI THƯỜNG ĐƯỢC QUAN TÂM</div>
+					{questions.slice(0, 4).map((question) => <a class="topic-item" href={question.href}><h3>{question.title}</h3><span aria-hidden="true">↗</span></a>)}
+					<a class="more-link" href={questionsHref}>{labels.learnMore} ↗</a>
+				</div>
+			</Container>
+		</section>
+	)}
+
+	{posts.length > 0 && newsSection.enabled && (
+		<section class="home-section section-alt" style={sectionStyle(newsSection)}>
+			<Container width="wide">
+				<header class="section-head"><div><p class="home-eyebrow">{newsSection.eyebrow ?? labels.postsEyebrow}</p><h2>{newsSection.title ?? labels.postsTitle}</h2></div><a class="home-button home-button--outline" href={newsSection.primary_url ?? postsIndexHref}>{newsSection.primary_label ?? labels.allPosts}<span aria-hidden="true">↗</span></a></header>
+				<div class="article-grid">
+					{posts.slice(0, newsSection.item_limit ?? 3).map((post) => (
+						<article class="article-card">
+							{post.featuredImage && <a class="article-thumb" href={post.href} aria-label={post.title}><Image image={post.featuredImage} /></a>}
+							<div class="article-info"><span class="meta">{post.categories?.[0]?.label}{post.published?.label && ` · ${post.published.label}`}</span><h3><a href={post.href}>{post.title}</a></h3>{post.excerpt && <p>{post.excerpt}</p>}<a class="more" href={post.href}>{labels.openPost} ↗</a></div>
+						</article>
+					))}
+				</div>
+			</Container>
+		</section>
+	)}
+
+	{appointment && ctaSection.enabled && (
+		<section class="home-section cta-band" style={sectionStyle(ctaSection)}>
+			<Container width="wide" class="cta-grid">
+				<div><div class="cta-eyebrow">{ctaSection.eyebrow ?? "SẴN SÀNG HỖ TRỢ"}</div><h2>{ctaSection.title ?? appointment.title}</h2><p>{ctaSection.summary ?? appointment.excerpt}</p><div class="cta-actions"><a class="home-button home-button--light" href={ctaSection.primary_url ?? appointment.href}>{ctaSection.primary_label ?? appointment.title}<span aria-hidden="true">↗</span></a>{(ctaSection.secondary_url || contact) && <a class="home-button home-button--ghost" href={ctaSection.secondary_url ?? contact!.href}>{ctaSection.secondary_label ?? contact?.title}<span aria-hidden="true">↗</span></a>}</div></div>
+				<div>{contactInfo.phone && <><div class="cta-eyebrow">HOTLINE</div><a class="cta-call" href={contactInfo.telHref ?? "#"}>{contactInfo.phone}</a></>}{contactInfo.address && <p>{contactInfo.address}</p>}</div>
+			</Container>
+		</section>
+	)}
+</div>
+
+<div class="home-lightbox" id="home-lightbox" role="dialog" aria-modal="true" aria-label="Xem ảnh"><button class="lightbox-close" type="button">Đóng ✕</button><img src="" alt="" /><span class="lightbox-caption"></span></div>
+
+<script>
+	document.querySelectorAll<HTMLElement>(".brand-orbit").forEach((orbit) => {
+		const button = orbit.querySelector<HTMLButtonElement>("[data-orbit-toggle]");
+		button?.addEventListener("click", () => {
+			const paused = orbit.classList.toggle("is-paused");
+			button.setAttribute("aria-pressed", String(paused));
+			button.textContent = paused ? "▶  Tiếp tục vòng xoay" : "Ⅱ  Tạm dừng vòng xoay";
+		});
+	});
+	document.querySelectorAll<HTMLImageElement>(".orbit-brand-icon").forEach((image) => image.addEventListener("error", () => image.remove(), { once: true }));
+
+	document.querySelectorAll<HTMLElement>("[data-journey]").forEach((root) => {
+		const steps = [...root.querySelectorAll<HTMLButtonElement>("[data-journey-stage]")];
+		const stops = [...root.querySelectorAll<HTMLElement>(".journey-stop")];
+		const lastIndex = Math.max(0, steps.length - 1);
+		let clickedAt = -Infinity;
+		const setProgress = (rawValue: number) => {
+			const value = Math.max(0, Math.min(1, rawValue));
+			const active = Math.max(0, Math.min(lastIndex, Math.round(value * lastIndex)));
+			root.style.setProperty("--journey-progress", `${(value * 100).toFixed(2)}%`);
+			steps.forEach((step, index) => { step.classList.toggle("is-active", index === active); step.setAttribute("aria-pressed", String(index === active)); });
+			stops.forEach((stop, index) => { stop.classList.toggle("is-active", index === active); stop.classList.toggle("is-passed", index < active); });
+		};
+		steps.forEach((step, index) => step.addEventListener("click", () => {
+			clickedAt = performance.now();
+			setProgress(index / Math.max(1, lastIndex));
+		}));
+		let frame = 0;
+		const updateFromScroll = () => {
+			if (frame) return;
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				const bounds = root.getBoundingClientRect();
+				if (bounds.bottom < 0 || bounds.top > window.innerHeight) return;
+				if (performance.now() - clickedAt < 900) return;
+				const start = window.innerHeight * .81;
+				const finish = window.innerHeight * .28;
+				setProgress((start - bounds.top) / Math.max(150, start - finish));
+			});
+		};
+		window.addEventListener("scroll", updateFromScroll, { passive: true });
+		window.addEventListener("resize", updateFromScroll, { passive: true });
+		updateFromScroll();
+	});
+
+	const lightbox = document.querySelector<HTMLElement>("#home-lightbox");
+	if (lightbox) {
+		const preview = lightbox.querySelector<HTMLImageElement>("img");
+		const caption = lightbox.querySelector<HTMLElement>(".lightbox-caption");
+		const closeButton = lightbox.querySelector<HTMLButtonElement>(".lightbox-close");
+		let last: HTMLElement | null = null;
+		const close = () => { lightbox.removeAttribute("open"); document.body.style.overflow = ""; last?.focus({ preventScroll: true }); };
+		document.querySelectorAll<HTMLElement>("[data-zoomable]").forEach((area) => area.addEventListener("click", () => {
+			const image = area.querySelector<HTMLImageElement>("img"); if (!image || !preview) return;
+			last = area; preview.src = image.currentSrc || image.src; preview.alt = image.alt; if (caption) caption.textContent = area.dataset.caption ?? image.alt;
+			lightbox.setAttribute("open", ""); document.body.style.overflow = "hidden"; closeButton?.focus();
+		}));
+		closeButton?.addEventListener("click", close); lightbox.addEventListener("click", (event) => { if (event.target === lightbox) close(); }); document.addEventListener("keydown", (event) => { if (event.key === "Escape" && lightbox.hasAttribute("open")) close(); });
+	}
+</script>
+
+<style>
+	.vq-home{min-width:0;display:flex;overflow:clip;flex-direction:column;color:var(--vq-ink)}
+	.home-section{padding:50px 0}.home-section+.home-section{padding-top:34px}.proof-band+.home-section{padding-top:46px}.home-section+.search-feature{padding-top:43px;padding-bottom:48px}.home-section+.section-alt,.section-alt+.home-section{padding-top:38px;padding-bottom:50px}.section-alt{background:var(--vq-soft)}
+	.home-eyebrow{display:flex;align-items:center;gap:12px;margin:0;color:var(--vq-red);font-size:11px;font-weight:800;line-height:1.4;letter-spacing:.19em;text-transform:uppercase}.home-eyebrow::before{content:"";width:24px;height:2px;flex:0 0 auto;background:currentColor}.home-eyebrow--light{color:#ff7772}
+	.section-head{display:flex;align-items:end;justify-content:space-between;gap:28px;margin-bottom:25px}.section-head h2{max-width:930px;margin:13px 0 0;font-size:clamp(29px,3.25vw,45px);font-weight:900;line-height:1.13;letter-spacing:-.048em}.section-head .home-button{flex-shrink:0}
+	.home-button{min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 20px;border:1px solid transparent;font-size:12px;font-weight:800;line-height:1.2;letter-spacing:.015em;text-decoration:none;white-space:nowrap;transition:background-color .15s,color .15s,border-color .15s,transform .15s}.home-button:hover{transform:translateY(-1px)}.home-button--primary{color:#fff;background:var(--vq-red)}.home-button--primary:hover{color:#fff;background:var(--vq-red-dark)}.home-button--ghost{color:#fff;background:transparent;border-color:#ffffff8f}.home-button--ghost:hover{color:var(--vq-ink);background:#fff}.home-button--outline{color:var(--vq-ink);background:transparent;border-color:#bbc4c9}.home-button--outline:hover{color:var(--vq-ink);border-color:var(--vq-ink)}.home-button--dark{color:#fff;background:var(--vq-coal)}.home-button--dark:hover{color:#fff;background:#293945}.home-button--light{color:var(--vq-coal);background:#fff}.home-button--light:hover{color:var(--vq-coal);background:#f0f0f0}
+	.hero{position:relative;min-height:548px;overflow:hidden;isolation:isolate;color:#fff;background:var(--vq-coal)}.hero-container{position:relative;z-index:3;min-height:548px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:center;gap:8px}.hero-media{position:absolute;inset:0;z-index:1;overflow:hidden;opacity:.48;background:linear-gradient(130deg,#26313d,#17212b)}.hero-media :global(img){width:100%;height:100%;object-fit:cover;object-position:center;filter:saturate(.82) contrast(1.03)}.hero-motif{position:absolute;inset:0;z-index:2;background:linear-gradient(90deg,#101820fa 0%,#111922eb 35%,#111922b0 68%,#111922a6 100%),linear-gradient(0deg,#111922cd,transparent 70%)}.hero-copy{position:relative;z-index:4;padding:50px 0 66px}.hero h1{max-width:670px;margin:21px 0 22px;font-size:clamp(39px,3.9vw,61px);font-weight:900;line-height:1.12;letter-spacing:-.055em}.hero h1 .accent{color:#ef4746}.hero-summary{max-width:520px;margin:0 0 25px;color:#e4e9ec;font-size:14px;line-height:1.9}.hero-buttons{display:flex;flex-wrap:wrap;gap:12px}.hero-scroll-cue{position:absolute;bottom:18px;left:var(--container-gutter);z-index:5;color:#d6dfe4;font-size:10px;font-weight:800;letter-spacing:.13em;text-decoration:none;text-transform:uppercase}
+	.brand-orbit{position:relative;z-index:5;width:min(100%,452px);aspect-ratio:1;align-self:center;justify-self:center;margin:25px auto 34px;isolation:isolate;user-select:none}.brand-orbit::before{content:"";position:absolute;inset:8%;border:1px dashed #ffffff36;border-radius:50%;box-shadow:0 0 0 30px #ffffff04,0 0 45px #9e19151a;pointer-events:none}.brand-orbit::after{content:"";position:absolute;inset:29%;z-index:-1;border-radius:50%;background:radial-gradient(circle,#d42e304d 0%,#d42e3019 47%,transparent 76%);filter:blur(15px);pointer-events:none}.brand-orbit__center{position:absolute;inset:30%;z-index:3;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px;padding:10px;background:#fff;border-radius:50%;box-shadow:0 0 0 11px #ffffff15,0 19px 44px #0009}.brand-orbit__center img{width:90%;height:auto;display:block;object-fit:contain}.brand-orbit__center span{color:#56606a;font-size:9px;font-weight:800;letter-spacing:.12em;text-align:center;text-transform:uppercase}.brand-orbit__dial{position:absolute;inset:8%;z-index:2;border:1px solid #ffffff80;border-radius:50%;animation:vq-orbit-spin 36s linear infinite}.brand-orbit__dial::after{content:"";position:absolute;top:-5px;left:calc(50% - 5px);width:10px;height:10px;background:#e6383d;border-radius:50%;box-shadow:0 0 0 5px #e6383d3d,0 0 20px #ff5555}.orbit-slot{position:absolute;width:89px;height:67px;display:grid;place-items:center;transform:translate(-50%,-50%)}.orbit-slot:nth-child(1){left:50%;top:0}.orbit-slot:nth-child(2){left:85.36%;top:14.64%}.orbit-slot:nth-child(3){left:100%;top:50%}.orbit-slot:nth-child(4){left:85.36%;top:85.36%}.orbit-slot:nth-child(5){left:50%;top:100%}.orbit-slot:nth-child(6){left:14.64%;top:85.36%}.orbit-slot:nth-child(7){left:0;top:50%}.orbit-slot:nth-child(8){left:14.64%;top:14.64%}.orbit-chip{width:90px;height:64px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;background:#fff;border:1px solid #e9edf0;border-radius:13px;box-shadow:0 8px 24px #060d1475;line-height:1;animation:vq-orbit-counter 36s linear infinite}.orbit-chip img{width:auto;height:24px;max-width:60px;object-fit:contain}.orbit-name{color:#243039;font-size:9px;font-weight:900;line-height:1;letter-spacing:.035em;white-space:nowrap}.orbit-control{position:absolute;bottom:-32px;left:50%;z-index:6;padding:5px 13px;color:#fff;background:#111922c7;border:1px solid #ffffff5b;border-radius:99px;font-size:10px;white-space:nowrap;transform:translateX(-50%)}.orbit-control:hover,.orbit-control:focus-visible{color:#161e25;background:#fff}.brand-orbit.is-paused .brand-orbit__dial,.brand-orbit.is-paused .orbit-chip{animation-play-state:paused}@keyframes vq-orbit-spin{to{transform:rotate(360deg)}}@keyframes vq-orbit-counter{to{transform:rotate(-360deg)}}
+	.proof-band{position:relative;margin-top:-1px;background:#fff;border-bottom:1px solid var(--vq-line);box-shadow:0 6px 25px #1119220a}.proof-flex{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.proof{min-height:110px;display:flex;align-items:center;gap:13px;padding:17px 21px;border-right:1px solid var(--vq-line)}.proof:first-child{padding-left:0}.proof:last-child{padding-right:0;border-right:0}.proof-icon{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;color:var(--vq-red);background:#fff7f7;border:1px solid #f0d9d9;border-radius:13px}.proof-icon svg{width:23px;height:23px}.proof strong{display:block;font-size:17px;font-weight:900;line-height:1.25;letter-spacing:-.04em}.proof div>span{display:block;margin-top:5px;overflow:hidden;color:var(--vq-muted);font-size:10px;line-height:1.6;text-overflow:ellipsis;white-space:nowrap}
+	.service-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(260px,auto);gap:14px}.service-card{position:relative;min-height:255px;display:flex;overflow:hidden;isolation:isolate;flex-direction:column;padding:26px;color:#fff;background:#eef0f0;text-decoration:none;transition:transform .22s ease,box-shadow .22s ease}.service-card::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#0c171c4d 0%,#101923d9 100%)}.service-card::after{content:"";position:absolute;right:0;bottom:0;left:0;z-index:3;height:3px;background:var(--vq-red);transform:scaleX(0);transform-origin:left;transition:transform .25s ease}.service-card:hover::after,.service-card:focus-visible::after{transform:scaleX(1)}.card-media{position:absolute;inset:0;z-index:-2;background:linear-gradient(135deg,#33414c,#121923)}.card-media :global(img){width:100%;height:100%;object-fit:cover;filter:saturate(.7);transition:transform .28s ease}.service-card:hover .card-media :global(img),.service-card:focus-visible .card-media :global(img){transform:scale(1.03)}.service-card.feature{grid-column:span 2}.service-card:nth-child(6){grid-column:span 2}.service-top{display:flex;align-items:start;justify-content:space-between}.service-number{padding:4px 9px;border:1px solid #ffffff70;font-size:11px;font-weight:700}.service-arrow{width:38px;height:38px;display:grid;place-items:center;color:var(--vq-coal);background:#ffffffd9;border-radius:50%;transition:background .22s,color .22s}.service-card:hover .service-arrow{color:#fff;background:var(--vq-red)}.service-copy{margin-top:auto}.service-copy h3{max-width:330px;margin:0;font-size:22px;font-weight:800;line-height:1.3;letter-spacing:-.04em;text-transform:none}.service-card.feature h3{font-size:28px}.service-copy p{max-width:320px;display:-webkit-box;margin:8px 0 0;overflow:hidden;color:#dce2e6;font-size:12px;line-height:1.7;-webkit-box-orient:vertical;-webkit-line-clamp:2}.service-cta{display:inline-flex;align-items:center;gap:6px;margin-top:13px;color:#fff;font-size:11px;font-weight:850;letter-spacing:.04em}.service-cta>span{color:#f36a68}
+	.journey-section{position:relative;overflow:hidden;background:#f6f7f8}.journey-section .section-head{margin-bottom:20px}.vq-journey{--journey-progress:0%;position:relative;max-width:1240px;margin:0 auto;padding-top:17px}.journey-route{position:relative;height:47px;margin:0 10% 15px}.journey-line,.journey-line-fill{position:absolute;top:26px;left:0;height:3px;border-radius:8px}.journey-line{width:100%;background:#d3d9de}.journey-line-fill{width:var(--journey-progress);background:var(--vq-red);box-shadow:0 0 15px #d42e3055}.journey-stop{position:absolute;top:19px;left:var(--stage);z-index:2;width:17px;height:17px;background:#fff;border:3px solid #bcc5ca;border-radius:50%;transform:translateX(-50%);transition:border-color .2s,background-color .2s}.journey-stop.is-active{background:#fff;border-color:var(--vq-red)}.journey-stop.is-passed{background:var(--vq-red);border-color:var(--vq-red)}.journey-car{position:absolute;top:-9px;left:var(--journey-progress);z-index:3;width:60px;height:31px;display:grid;place-items:center;color:#fff;background:#d5282d;border-radius:8px;box-shadow:0 6px 15px #d5282d39;transform:translateX(-50%);transition:left .13s linear;pointer-events:none}.journey-car svg{width:44px;height:23px}.journey-cards{display:grid;grid-template-columns:repeat(var(--journey-columns,5),minmax(0,1fr));gap:12px}.journey-step{min-height:187px;display:flex;flex-direction:column;gap:9px;padding:20px 19px 19px;color:var(--vq-ink);background:#fff;border:1px solid #dfe3e7;border-radius:9px;box-shadow:0 2px 0 #e1e5e7;text-align:left;transition:background-color .24s,border-color .24s,box-shadow .24s}.journey-step .stage-no{color:#b72e32;font-size:12px;font-weight:900;letter-spacing:.12em}.stage-icon{display:inline-flex;color:#2b3945}.stage-icon svg{width:29px;height:29px}.journey-step strong{font-size:17px;line-height:1.33;letter-spacing:-.035em}.journey-step small{display:-webkit-box;overflow:hidden;color:#687680;font-size:11.5px;line-height:1.7;-webkit-box-orient:vertical;-webkit-line-clamp:4}.journey-step:is(.is-active,:focus-visible){background:#fff9f8;border-color:#ef7777;box-shadow:0 10px 29px #a22c291c}.journey-step.is-active .stage-no,.journey-step.is-active .stage-icon{color:var(--vq-red)}.journey-note{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:17px;color:#6b7881;font-size:11px}.journey-note span{max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.journey-note a{color:var(--vq-red);font-size:11px;font-weight:800;text-decoration:none}
+	.gallery{height:323px;display:grid;grid-template-columns:1.18fr 1fr .84fr;gap:13px}.photo-frame{position:relative;min-height:320px;display:block;overflow:hidden;padding:0;background:#283440;border:0;text-align:left}.gallery .photo-frame{height:100%;min-height:0;cursor:zoom-in}.photo-frame :global(img){width:100%;height:100%;object-fit:cover}.gallery .photo-frame :global(img){transition:filter .2s}.gallery .photo-frame:hover :global(img){filter:saturate(1.05)}.photo-frame.tall{height:390px;min-height:0}.photo-label{position:absolute;bottom:0;left:0;padding:16px 25px;color:var(--vq-ink);background:#fff;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.gallery .photo-label{padding:10px 15px;font-size:9px}.about-split{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:42px}.about-split>*{min-width:0}.about-copy h2{margin:13px 0 18px;font-size:clamp(29px,3.25vw,45px);font-weight:900;line-height:1.13}.about-copy .lead{color:#35424b;font-size:16px;line-height:1.9}.side-list{padding:0;margin:25px 0;list-style:none}.side-list li{display:flex;align-items:start;gap:13px;padding:15px 0;border-bottom:1px solid var(--vq-line);font-size:13px;font-weight:700}.side-list li::before{content:"↗";color:var(--vq-red);font-weight:900}
+	.search-feature{overflow:hidden;color:#fff;background:var(--vq-coal)}.search-layout{display:grid;grid-template-columns:.95fr 1.05fr;align-items:center;gap:38px}.search-feature h2{margin:15px 0 17px;font-size:clamp(29px,3.25vw,45px);font-weight:900;line-height:1.13}.search-feature p{color:#bac5ce}.search-form{position:relative;display:flex;margin-top:28px;background:#fff}.search-form input{min-width:0;flex:1;padding:15px 20px;border:0;outline:0;font-size:13px}.search-form button{padding:0 18px;color:#fff;background:var(--vq-red);border:0;font-size:12px;font-weight:800}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.chip{display:inline-flex;align-items:center;padding:8px 11px;color:#e2e8eb;background:#ffffff10;border:1px solid #ffffff34;font-size:11px;line-height:1.3;text-decoration:none}.chip:hover{background:#ffffff23}.topic-paper{padding:25px;color:var(--vq-ink);background:#fff;box-shadow:16px 16px 0 #ffffff0b}.topic-label{color:var(--vq-red);font-size:10px;font-weight:800;letter-spacing:.15em}.topic-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--vq-line);text-decoration:none}.topic-item h3{margin:0;font-size:14px;font-weight:700;line-height:1.5;letter-spacing:0}.topic-item span{color:var(--vq-red);white-space:nowrap}.topic-item:hover h3{color:var(--vq-red)}.more-link{display:inline-block;margin-top:12px;color:var(--vq-red);font-size:11px;font-weight:800;text-decoration:none}
+	.article-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.article-card{min-width:0;display:flex;flex-direction:column;background:#fff;border:1px solid var(--vq-line)}.article-thumb{height:195px;display:block;overflow:hidden;background:linear-gradient(130deg,#b9c1c7,#e8eae9)}.article-thumb :global(img){width:100%;height:100%;object-fit:cover}.article-info{display:flex;flex:1;flex-direction:column;gap:13px;padding:20px}.article-info .meta{color:var(--vq-muted);font-size:10px;letter-spacing:.04em}.article-info h3{margin:0;font-size:17px;font-weight:800;line-height:1.5;letter-spacing:-.025em}.article-info h3 a{text-decoration:none}.article-info h3 a:hover{color:var(--vq-red)}.article-info p{display:-webkit-box;margin:0;overflow:hidden;color:var(--vq-muted);font-size:12px;line-height:1.7;-webkit-box-orient:vertical;-webkit-line-clamp:3}.article-info .more{margin-top:auto;padding-top:14px;color:var(--vq-red);border-top:1px solid var(--vq-line);font-size:11px;font-weight:800;text-decoration:none}
+	.cta-band{color:#fff;background:var(--vq-red)}.cta-grid{display:grid;grid-template-columns:1.2fr .8fr;align-items:center;gap:35px}.cta-band h2{margin:10px 0 17px;font-size:clamp(29px,3.25vw,45px);font-weight:900;line-height:1.13}.cta-band p{color:#ffdfdf;font-size:13px}.cta-actions{display:flex;flex-wrap:wrap;gap:12px}.cta-call{display:block;margin:13px 0;color:#fff;font-size:26px;font-weight:900;letter-spacing:-.05em;text-decoration:none}.cta-eyebrow{color:#fff9;font-size:11px;font-weight:800;letter-spacing:.17em}
+	.home-lightbox{position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;padding:55px 25px;background:#0c1218ee}.home-lightbox[open]{display:flex}.home-lightbox img{width:auto;height:auto;max-width:min(100%,1000px);max-height:85vh;object-fit:contain}.lightbox-close{position:absolute;top:25px;right:30px;padding:9px 14px;color:#fff;background:transparent;border:1px solid #ffffff80;font-size:12px}.lightbox-caption{position:absolute;bottom:15px;color:#fff;font-size:11px}
+	@media(max-width:70rem){.hero-container{grid-template-columns:minmax(0,1fr) minmax(0,.9fr)}.brand-orbit{width:min(100%,375px)}.orbit-slot{width:80px;height:57px}.orbit-chip{width:80px;height:58px}.proof{padding:14px}.proof strong{font-size:15px}.service-grid{grid-template-columns:repeat(3,1fr)}.service-card.feature,.service-card:nth-child(6){grid-column:span 1}}
+	@media(max-width:56.25rem){.home-section{padding:50px 0}.home-section+.section-alt,.section-alt+.home-section{padding:48px 0}.hero{min-height:0}.hero-container{min-height:0;grid-template-columns:1fr;gap:0;padding-top:28px;padding-bottom:68px}.hero-copy{padding:32px 0 13px}.hero h1{max-width:740px;font-size:clamp(37px,6.2vw,55px)}.hero-motif{background:linear-gradient(105deg,#111922f6,#111922d9)}.brand-orbit{width:min(100%,430px);margin:30px auto 18px}.hero-scroll-cue{display:none}.proof-flex{grid-template-columns:repeat(2,1fr)}.proof:nth-child(2){border-right:0}.proof:nth-child(-n+2){border-bottom:1px solid var(--vq-line)}.proof{min-height:93px}.proof:first-child{padding-left:16px}.proof:last-child{padding-right:16px}.service-grid{grid-template-columns:repeat(2,1fr)}.journey-cards{grid-template-columns:repeat(2,1fr)}.journey-route{display:none}.journey-step{min-height:157px}.gallery{height:520px;grid-template-columns:1fr 1fr}.gallery .photo-frame:first-child{grid-row:span 2}.about-split,.search-layout,.cta-grid{grid-template-columns:1fr;gap:32px}.photo-frame.tall{height:335px}.article-grid{grid-template-columns:repeat(2,1fr)}}
+	@media(max-width:37.5rem){.home-section,.home-section+.section-alt,.section-alt+.home-section{padding:35px 0}.home-section+.home-section{padding-top:25px}.section-head{align-items:start;flex-direction:column;gap:18px;margin-bottom:18px}.section-head h2{font-size:30px}.hero-container{padding-top:10px;padding-bottom:70px}.hero-copy{padding:30px 0 12px}.hero h1{margin-top:15px;font-size:clamp(33px,8.5vw,43px)}.hero-summary{font-size:13px;line-height:1.75}.hero-buttons{align-items:stretch;flex-direction:column}.hero-buttons .home-button{width:100%}.brand-orbit{width:min(81vw,325px);margin:28px auto 20px}.brand-orbit__center{inset:29%;padding:7px}.brand-orbit__center span{font-size:6px}.orbit-slot{width:63px;height:47px}.orbit-chip{width:63px;height:45px;border-radius:8px}.orbit-chip img{height:16px;max-width:45px}.orbit-name{font-size:7px}.orbit-control{bottom:-34px}.proof-flex{grid-template-columns:repeat(2,minmax(0,1fr))}.proof{min-height:92px;gap:8px;padding:12px!important}.proof-icon{width:31px;height:31px;flex-basis:31px;border-radius:8px}.proof-icon svg{width:17px;height:17px}.proof strong{font-size:12px}.proof div>span{font-size:9px}.service-grid{grid-template-columns:1fr;grid-auto-rows:minmax(225px,auto);gap:10px}.service-card,.service-card.feature,.service-card:nth-child(6){min-height:225px;grid-column:1;padding:22px}.service-card.feature h3,.service-copy h3{font-size:22px}.journey-section{padding:37px 0 40px}.vq-journey{padding:8px 0 4px}.journey-route{position:absolute;top:63px;bottom:64px;left:24px;z-index:3;width:4px;height:auto;display:block;margin:0}.journey-line,.journey-line-fill{top:0;left:0;width:4px;height:100%}.journey-line-fill{width:4px;height:var(--journey-progress)}.journey-stop{top:var(--stage);left:-6px;width:17px;height:17px;transform:translateY(-50%)}.journey-car{top:var(--journey-progress);left:-26px;width:56px;height:32px;transform:translateY(-50%) rotate(90deg);transition:top .13s linear}.journey-cards{grid-template-columns:1fr;gap:13px;margin-left:70px}.journey-step{min-height:114px;gap:5px;padding:14px 16px}.stage-icon svg{width:22px;height:22px}.journey-step strong{font-size:15px}.journey-step small{font-size:10.5px;line-height:1.55}.journey-note{align-items:flex-start;flex-direction:column;gap:7px;margin-left:70px}.journey-note span{max-width:100%;white-space:normal}.gallery{height:auto;grid-template-columns:1fr 1fr;grid-auto-rows:190px}.gallery .photo-frame{min-height:160px}.gallery .photo-frame:first-child{grid-column:span 2;grid-row:auto}.about-split{gap:23px}.photo-frame.tall{height:275px}.search-form{display:grid;grid-template-columns:1fr auto}.search-form button{padding:0 12px}.topic-paper{padding:20px}.article-grid{grid-template-columns:1fr}.article-thumb{height:210px}.cta-band h2{font-size:29px}.cta-call{font-size:21px}}
+	@media(prefers-reduced-motion:reduce){.brand-orbit__dial,.orbit-chip{animation:none!important}.journey-car,.journey-line-fill,.journey-step,.journey-stop{transition:none!important}.home-button{transition:none!important;transform:none!important}}
+	.proof>div{min-width:0}
+</style>

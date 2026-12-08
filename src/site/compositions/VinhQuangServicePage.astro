@@ -1,0 +1,299 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import type { MediaValue, PortableTextBlock } from "emdash";
+import { Image } from "emdash/ui";
+import { Prose } from "@components/content";
+import { Lightbox } from "@components/media";
+import { Breadcrumbs, type BreadcrumbItemData } from "@components/navigation";
+import { Container } from "@structure";
+import type { ServicePageMode } from "@site/config/service-pages";
+
+interface ServiceCard {
+	number: string;
+	title: string;
+	href: string;
+	summary?: string | null;
+	image?: MediaValue | string | null;
+	ctaLabel?: string | null;
+}
+
+interface RelatedQuestion {
+	title: string;
+	href: string;
+}
+
+interface ProcessStep {
+	number: string;
+	title: string;
+	description: string;
+	image?: MediaValue | string | null;
+}
+
+interface ActionLink {
+	title: string;
+	href: string;
+	summary?: string | null;
+}
+
+interface Props {
+	mode: ServicePageMode;
+	title: string;
+	summary?: string | null;
+	heroImage?: MediaValue | string | null;
+	heroImageUrl?: string;
+	content?: PortableTextBlock[];
+	contentEdit?: HTMLAttributes<"div">;
+	serviceCards?: readonly ServiceCard[];
+	equipmentTitle?: string;
+	equipmentSummary?: string;
+	equipmentItems?: readonly string[];
+	equipmentImage?: MediaValue | string | null;
+	process?: ActionLink | null;
+	appointment?: ActionLink | null;
+	contact?: ActionLink | null;
+	relatedQuestions?: readonly RelatedQuestion[];
+	rescuePhones?: readonly { label: string; href: string; name?: string }[];
+	rescueBody?: string;
+	rescueNote?: string;
+	processSteps?: readonly ProcessStep[];
+	breadcrumbs?: readonly BreadcrumbItemData[];
+	breadcrumbLabel: string;
+	titleEdit?: HTMLAttributes<"h1">;
+	summaryEdit?: HTMLAttributes<"p">;
+}
+
+const {
+	mode,
+	title,
+	summary,
+	heroImage,
+	heroImageUrl = "",
+	content = [],
+	contentEdit = {},
+	serviceCards = [],
+	equipmentTitle,
+	equipmentSummary,
+	equipmentItems = [],
+	equipmentImage,
+	process,
+	appointment,
+	contact,
+	relatedQuestions = [],
+	rescuePhones = [],
+	rescueBody,
+	rescueNote,
+	processSteps = [],
+	breadcrumbs = [],
+	breadcrumbLabel,
+	titleEdit = {},
+	summaryEdit = {},
+} = Astro.props;
+
+const isArchive = mode === "archive";
+const isDetail = mode === "detail";
+const isRescue = mode === "rescue";
+const isProcess = mode === "process";
+---
+
+<article class="service-page" data-service-page={mode}>
+	<section class="service-hero">
+		{heroImage && <div class="service-hero__media"><Image image={heroImage} /></div>}
+		<Container width="wide" class="service-hero__inner">
+			<Breadcrumbs label={breadcrumbLabel} items={breadcrumbs} />
+			<p class="eyebrow">DỊCH VỤ VINH QUANG</p>
+			<h1 {...titleEdit}>{title}</h1>
+			{summary && <p class="service-hero__summary" {...summaryEdit}>{summary}</p>}
+		</Container>
+	</section>
+
+	{isArchive && (
+		<>
+			<section class="service-section service-section--archive">
+				<Container width="wide">
+					<header class="section-heading">
+						<p class="eyebrow">DỊCH VỤ XƯỞNG</p>
+						<h2>Chăm sóc toàn diện cho chiếc xe của bạn.</h2>
+						{summary && <p>{summary}</p>}
+					</header>
+					<div class="service-grid">
+						{serviceCards.map((card) => (
+							<a class="service-card" href={card.href}>
+								{card.image && <div class="service-card__media"><Image image={card.image} /></div>}
+								<div class="service-card__shade"></div>
+								<span class="service-card__number">{card.number}</span>
+								<div class="service-card__copy">
+									<h3>{card.title}</h3>
+									{card.summary && <p>{card.summary}</p>}
+									<span class="service-card__cta">{card.ctaLabel ?? "Xem dịch vụ"}</span>
+								</div>
+								<span class="service-card__arrow" aria-hidden="true">↗</span>
+							</a>
+						))}
+					</div>
+				</Container>
+			</section>
+
+			{equipmentImage && (
+				<section class="service-section service-section--soft">
+					<Container width="wide" class="equipment-layout">
+						<div class="equipment-copy">
+							<p class="eyebrow">TRANG THIẾT BỊ KỸ THUẬT</p>
+							<h2>{equipmentTitle}</h2>
+							{equipmentSummary && <p>{equipmentSummary}</p>}
+							{equipmentItems.length > 0 && <ul>{equipmentItems.map((item) => <li>{item}</li>)}</ul>}
+							{process && <a class="text-link" href={process.href}>{process.title} <span aria-hidden="true">↗</span></a>}
+						</div>
+						<figure class="equipment-photo"><Image image={equipmentImage} /></figure>
+					</Container>
+				</section>
+			)}
+		</>
+	)}
+
+	{isDetail && (
+		<section class="service-section service-detail-section">
+			<Container width="wide" class="service-detail-layout">
+				<main class="service-detail-main">
+					{heroImage && (
+						<Lightbox ariaLabel={`Xem ảnh ${title}`} closeLabel="Đóng ảnh" previousLabel="Ảnh trước" nextLabel="Ảnh sau">
+							<a class="detail-photo" href={heroImageUrl} data-lightbox-item data-lightbox-alt={title} aria-label={`Xem ảnh lớn: ${title}`}>
+								<Image image={heroImage} />
+								<span aria-hidden="true">⌕</span>
+							</a>
+						</Lightbox>
+					)}
+					<div class="detail-heading">
+						<p class="eyebrow">DỊCH VỤ KỸ THUẬT</p>
+						<h2>{title}</h2>
+					</div>
+					{content.length > 0 && <Prose class="service-prose" content={content} {...contentEdit} />}
+					{process && <div class="detail-cta"><div><strong>{process.title}</strong>{process.summary && <p>{process.summary}</p>}</div><a class="button button--outline" href={process.href}>XEM QUY TRÌNH <span aria-hidden="true">↗</span></a></div>}
+				</main>
+
+				<aside class="service-sidebar">
+					{appointment && <div class="sidebar-box sidebar-box--dark"><p class="eyebrow">ĐẶT LỊCH TRƯỚC</p><h2>{appointment.title}</h2>{appointment.summary && <p>{appointment.summary}</p>}<a class="button button--primary" href={appointment.href}>ĐẶT LỊCH NGAY <span aria-hidden="true">↗</span></a></div>}
+					{relatedQuestions.length > 0 && <div class="sidebar-box"><h2>Hỏi đáp liên quan</h2><ul>{relatedQuestions.map((question) => <li><a href={question.href}>{question.title}<span aria-hidden="true">↗</span></a></li>)}</ul></div>}
+				</aside>
+			</Container>
+		</section>
+	)}
+
+	{isRescue && (
+		<section class="service-section rescue-section">
+			<Container width="wide" class="rescue-layout">
+				<div class="rescue-copy">
+					<p class="eyebrow">HỖ TRỢ TRÊN ĐƯỜNG</p>
+					<h2>{title}</h2>
+					{rescueBody && <p>{rescueBody}</p>}
+					{rescueNote && <div class="service-note">{rescueNote}</div>}
+					{rescuePhones.length > 0 && <div class="rescue-phones">{rescuePhones.map((phone, index) => <a class="rescue-phone" href={phone.href}><small>{index === 0 ? "HOTLINE CỨU HỘ" : "SỐ HỖ TRỢ THỨ HAI"}{phone.name ? ` · ${phone.name}` : ""}</small><strong>{phone.label}</strong></a>)}</div>}
+					<div class="rescue-actions">
+						{appointment && <a class="button button--primary" href={appointment.href}>ĐẶT LỊCH KIỂM TRA <span aria-hidden="true">↗</span></a>}
+						{contact && <a class="button button--outline" href={contact.href}>{contact.title} <span aria-hidden="true">↗</span></a>}
+					</div>
+				</div>
+				{heroImage && <figure class="rescue-photo"><Image image={heroImage} /></figure>}
+			</Container>
+		</section>
+	)}
+
+	{isProcess && (
+		<section class="service-section process-section" data-service-journey>
+			<Container width="wide">
+				<header class="section-heading section-heading--center">
+					<p class="eyebrow">QUY TRÌNH TIẾP NHẬN</p>
+					<h2>{title}</h2>
+					{summary && <p>{summary}</p>}
+				</header>
+
+				<div class="journey" style={`--journey-progress:${processSteps.length > 1 ? 100 / (processSteps.length - 1) : 0}%;--journey-columns:${processSteps.length}`}>
+					<div class="journey__track"><span data-journey-progress></span><i data-journey-car aria-hidden="true"><svg fill="none" viewBox="0 0 56 28"><path d="M8 18 13 8c1-2 3-3 6-3h18c3 0 5 1 6 3l5 10v5H8v-5Z" stroke="currentColor" stroke-width="2.2"></path><path d="M15 12h26M15 23v2m26-2v2" stroke="currentColor" stroke-width="2"></path><circle cx="17" cy="22" fill="currentColor" r="3"></circle><circle cx="40" cy="22" fill="currentColor" r="3"></circle></svg></i></div>
+					<div class="journey__cards">
+						{processSteps.map((step, index) => (
+							<button type="button" class:list={["journey-card", index === 0 && "is-active"]} data-journey-card={index} aria-pressed={index === 0 ? "true" : "false"}>
+								<span>{step.number}</span><strong>{step.title}</strong>
+							</button>
+						))}
+					</div>
+				</div>
+
+				<div class="process-steps">
+					{processSteps.map((step, index) => (
+						<article class="process-step" data-process-step={index}>
+							{step.image && <figure><Image image={step.image} /></figure>}
+							<div><span class="step-number">BƯỚC {step.number}</span><h3>{step.title}</h3><p>{step.description}</p></div>
+						</article>
+					))}
+				</div>
+			</Container>
+		</section>
+	)}
+
+	{!isRescue && !isDetail && appointment && (
+		<section class="service-quick-banner">
+			<Container width="wide" class="service-quick-banner__inner">
+				<div><h2>{appointment.title}</h2>{appointment.summary && <p>{appointment.summary}</p>}</div>
+				<a class="button button--primary" href={appointment.href}>ĐẶT LỊCH KIỂM TRA <span aria-hidden="true">↗</span></a>
+			</Container>
+		</section>
+	)}
+</article>
+
+{isProcess && (
+	<script>
+		const initialiseJourneys = () => {
+			document.querySelectorAll<HTMLElement>("[data-service-journey]").forEach((root) => {
+				if (root.dataset.journeyReady === "true") return;
+				root.dataset.journeyReady = "true";
+				const cards = [...root.querySelectorAll<HTMLButtonElement>("[data-journey-card]")];
+				const steps = [...root.querySelectorAll<HTMLElement>("[data-process-step]")];
+				const progress = root.querySelector<HTMLElement>("[data-journey-progress]");
+				const car = root.querySelector<HTMLElement>("[data-journey-car]");
+				const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+				const setActive = (index: number) => {
+					const safeIndex = Math.max(0, Math.min(index, cards.length - 1));
+					cards.forEach((card, cardIndex) => {
+						const active = cardIndex === safeIndex;
+						card.classList.toggle("is-active", active);
+						card.setAttribute("aria-pressed", String(active));
+					});
+					const value = cards.length > 1 ? safeIndex / (cards.length - 1) * 100 : 0;
+					if (progress) progress.style.width = `${value}%`;
+					if (car) car.style.left = `${value}%`;
+				};
+				cards.forEach((card, index) => card.addEventListener("click", () => {
+					setActive(index);
+					steps.find((step) => Number(step.dataset.processStep) === index)?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+				}));
+				const observer = new IntersectionObserver((entries) => {
+					const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+					if (visible) setActive(Number((visible.target as HTMLElement).dataset.processStep ?? 0));
+				}, { rootMargin: "-28% 0px -46%", threshold: [.15, .45, .7] });
+				steps.forEach((step) => observer.observe(step));
+				setActive(0);
+			});
+		};
+		initialiseJourneys();
+		document.addEventListener("astro:page-load", initialiseJourneys);
+	</script>
+)}
+
+<style>
+	.service-page{width:100%;max-width:100%;overflow:hidden;background:#fff}.service-page *{box-sizing:border-box}.service-hero{position:relative;min-height:15.3125rem;overflow:hidden;color:#fff;background:var(--vq-coal)}
+	.service-hero::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,#111922 0%,#111922 47%,#111922e8 62%,#11192280 100%)}
+	.service-hero__media{position:absolute;inset:0 0 0 auto;width:45%;opacity:.5;-webkit-mask-image:linear-gradient(90deg,transparent,#000);mask-image:linear-gradient(90deg,transparent,#000)}
+	.service-hero__media :global(img){width:100%;height:100%;object-fit:cover;filter:saturate(.75)}.service-hero__inner{position:relative;z-index:2;padding-block:2.9375rem}
+	.service-hero :global(.breadcrumbs){margin-bottom:.85rem;color:#aebcc7}.service-hero h1{max-width:56rem;margin:.62rem 0 .75rem;font-size:clamp(2.2rem,4vw,3.45rem);font-weight:900;line-height:1.08;letter-spacing:-.045em}
+	.service-hero__summary{max-width:48rem;margin:0;color:#d0d9df;font-size:.875rem;line-height:1.75}.service-hero h1,.service-hero__summary,.section-heading h2,.section-heading>p{overflow-wrap:anywhere}.service-section{padding-block:3.125rem}.service-section--soft{background:var(--vq-soft)}
+	.section-heading{min-width:0;max-width:48rem;margin-bottom:2rem}.section-heading h2,.equipment-copy h2,.rescue-copy h2{margin:.75rem 0 1rem;font-size:clamp(1.9rem,3.25vw,2.85rem);font-weight:900;line-height:1.12;letter-spacing:-.045em}.section-heading>p:last-child,.equipment-copy>p,.rescue-copy>p{color:var(--vq-muted);font-size:.8rem;line-height:1.85}.section-heading--center{margin-inline:auto;text-align:center}
+	.service-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(16.25rem,1fr);gap:.875rem}.service-card{position:relative;display:flex;min-width:0;overflow:hidden;color:#fff;background:#17212a;text-decoration:none}.service-card:first-child,.service-card:last-child{grid-column:span 2}.service-card__media,.service-card__shade{position:absolute;inset:0}.service-card__media :global(img){width:100%;height:100%;object-fit:cover;transition:transform .55s cubic-bezier(.22,1,.36,1)}.service-card__shade{background:linear-gradient(180deg,#1119221a 0%,#111922ed 100%)}.service-card__number{position:absolute;top:1.35rem;left:1.5rem;color:#fff9;font-size:.65rem;font-weight:800;letter-spacing:.12em}.service-card__copy{position:relative;align-self:flex-end;padding:1.5rem 4rem 1.5rem 1.5rem}.service-card h3{margin:0;font-size:1.15rem;font-weight:850;line-height:1.3;letter-spacing:-.035em;text-transform:none}.service-card p{display:-webkit-box;margin:.6rem 0 0;overflow:hidden;color:#d7dee2;font-size:.68rem;line-height:1.65;-webkit-box-orient:vertical;-webkit-line-clamp:2}.service-card__cta{display:inline-flex;margin-top:.75rem;color:#fff;font-size:.64rem;font-weight:850;letter-spacing:.04em}.service-card__arrow{position:absolute;right:1.35rem;bottom:1.35rem;display:grid;width:2.4rem;height:2.4rem;place-items:center;border:1px solid #ffffff80;border-radius:50%;transition:background .25s ease,border-color .25s ease}.service-card:hover :global(img),.service-card:focus-visible :global(img){transform:scale(1.055)}.service-card:hover .service-card__arrow,.service-card:focus-visible .service-card__arrow{background:var(--vq-red);border-color:var(--vq-red)}
+	.equipment-layout,.rescue-layout{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4.25rem}.equipment-copy ul{margin:1.4rem 0;padding:0;list-style:none}.equipment-copy li{position:relative;padding:.72rem 0 .72rem 1.5rem;border-bottom:1px solid #dfe2e3;font-size:.75rem;font-weight:700}.equipment-copy li::before{content:"";position:absolute;top:1.08rem;left:.1rem;width:.45rem;height:.45rem;background:var(--vq-red)}.text-link{display:inline-flex;gap:.45rem;margin-top:.45rem;font-size:.72rem;font-weight:800;text-decoration:none}.equipment-photo,.rescue-photo{height:22rem;margin:0;overflow:hidden;background:#dfe3e5}.equipment-photo :global(img),.rescue-photo :global(img){width:100%;height:100%;object-fit:cover}
+	.service-detail-layout{display:grid;grid-template-columns:minmax(0,1fr) 18.4375rem;gap:4.25rem;align-items:start}.service-detail-main,.service-sidebar{min-width:0}.detail-photo{position:relative;display:block;width:100%;height:26.25rem;overflow:hidden;background:var(--vq-soft);cursor:zoom-in}.detail-photo :global(img){width:100%;height:100%;object-fit:cover;transition:transform .3s ease}.detail-photo>span{position:absolute;right:1.25rem;bottom:1.25rem;display:grid;width:2.75rem;height:2.75rem;place-items:center;color:#fff;background:#111922cc;border:1px solid #ffffff80;border-radius:50%;font-size:1.35rem}.detail-photo:hover :global(img){transform:scale(1.018)}.detail-heading{margin:2.25rem 0 1.1rem}.detail-heading h2{margin:.65rem 0 0;font-size:clamp(1.75rem,3vw,2.6rem);font-weight:900;line-height:1.15;letter-spacing:-.04em}.service-prose{--prose-heading-offset:7rem;min-width:0;max-width:100%;color:var(--vq-ink);font-size:.82rem!important;line-height:1.9!important;overflow-wrap:anywhere}.service-prose :global(*){max-width:100%}.service-prose :global(h2){font-size:1.6rem!important}.service-prose :global(img){max-width:100%;height:auto}.detail-cta{display:flex;min-width:0;align-items:center;justify-content:space-between;gap:1.5rem;margin-top:2rem;padding:1.5rem;color:#fff;background:var(--vq-coal)}.detail-cta strong{font-size:1rem}.detail-cta p{max-width:31rem;margin:.4rem 0 0;color:#aab6bf;font-size:.68rem;line-height:1.7}.detail-cta .button{flex:0 0 auto;color:#fff}.service-sidebar{position:sticky;top:6.875rem;display:grid;gap:1rem}.sidebar-box{padding:1.55rem;background:var(--vq-soft);border:1px solid var(--vq-line)}.sidebar-box--dark{color:#fff;background:var(--vq-coal);border-color:var(--vq-coal)}.sidebar-box h2{margin:.6rem 0 .75rem;font-size:1.25rem;line-height:1.25}.sidebar-box p{margin:0 0 1.2rem;color:#aab6bf;font-size:.68rem;line-height:1.75}.sidebar-box .button{width:100%;color:#fff}.sidebar-box ul{margin:0;padding:0;list-style:none}.sidebar-box li+li{border-top:1px solid #dfe2e3}.sidebar-box li a{display:flex;justify-content:space-between;gap:.75rem;padding:.8rem 0;color:var(--vq-ink);font-size:.7rem;font-weight:700;line-height:1.5;text-decoration:none}.sidebar-box li a:hover{color:var(--vq-red)}
+	.rescue-layout{align-items:stretch}.rescue-copy{padding-block:1.5rem}.service-note{margin:1.25rem 0;padding:1rem 1.2rem;color:#35414a;background:var(--vq-soft);border-left:3px solid var(--vq-red);font-size:.75rem;line-height:1.75}.rescue-phones{display:flex;flex-wrap:wrap;gap:1.5rem}.rescue-phone{display:inline-flex;flex-direction:column;margin:1.25rem 0;color:var(--vq-red);text-decoration:none}.rescue-phone small{color:var(--vq-muted);font-size:.6rem;font-weight:800;letter-spacing:.13em}.rescue-phone strong{margin-top:.3rem;font-size:1.8rem;letter-spacing:-.04em}.rescue-actions{display:flex;flex-wrap:wrap;gap:.75rem}.rescue-actions .button{color:#fff}.rescue-actions .button--outline{color:var(--vq-ink);background:transparent;border:1px solid #b8c0c4}.rescue-photo{height:auto;min-height:27rem}
+	.process-section{background:var(--vq-soft)}.journey{position:relative;margin:2.75rem 0 4.25rem;padding-top:2.2rem}.journey__track{position:absolute;top:0;right:10%;left:10%;height:2px;background:#d4d9dc}.journey__track>span{position:absolute;top:0;left:0;width:0;height:2px;background:var(--vq-red);transition:width .55s cubic-bezier(.22,1,.36,1)}.journey__track>i{position:absolute;top:50%;left:0;width:2.9rem;height:1.65rem;display:grid;place-items:center;color:#fff;background:var(--vq-red);border-radius:.45rem;font-style:normal;transform:translate(-50%,-50%);transition:left .55s cubic-bezier(.22,1,.36,1)}.journey__track>i svg{width:2.25rem;height:1.15rem}.journey__cards{display:grid;grid-template-columns:repeat(var(--journey-columns,5),minmax(0,1fr));gap:.85rem}.journey-card{position:relative;display:flex;min-height:5.5rem;align-items:center;gap:.8rem;padding:1rem;color:var(--vq-ink);background:#fff;border:1px solid var(--vq-line);text-align:left;transition:color .25s ease,background .25s ease,border-color .25s ease}.journey-card::before{content:"";position:absolute;top:-2.55rem;left:50%;width:.7rem;height:.7rem;background:#fff;border:2px solid #aab4ba;border-radius:50%;transform:translateX(-50%)}.journey-card>span{color:var(--vq-red);font-size:.62rem;font-weight:900;letter-spacing:.12em}.journey-card>strong{font-size:.78rem;line-height:1.4}.journey-card:hover,.journey-card.is-active{color:#fff;background:var(--vq-coal);border-color:var(--vq-coal)}.journey-card.is-active::before{background:var(--vq-red);border-color:var(--vq-red)}.process-steps{display:grid;gap:3.75rem}.process-step{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4rem;scroll-margin-top:7rem}.process-step:nth-child(even) figure{order:2}.process-step figure{height:21rem;margin:0;overflow:hidden;background:#fff;border:1px solid var(--vq-line)}.process-step figure :global(img){width:100%;height:100%;object-fit:cover}.step-number{color:var(--vq-red);font-size:.65rem;font-weight:850;letter-spacing:.13em}.process-step h3{margin:.7rem 0 1rem;font-size:clamp(1.65rem,2.8vw,2.45rem);font-weight:900;line-height:1.15;letter-spacing:-.04em}.process-step p{margin:0;color:var(--vq-muted);font-size:.78rem;line-height:1.9}
+	.service-quick-banner{padding-block:2rem;color:#fff;background:var(--vq-coal)}.service-quick-banner__inner{display:flex;align-items:center;justify-content:space-between;gap:2.25rem}.service-quick-banner h2{margin:0 0 .45rem;font-size:1.625rem;font-weight:900}.service-quick-banner p{max-width:48rem;margin:0;color:#aab6bf;font-size:.75rem;line-height:1.75}.service-quick-banner .button{flex:0 0 auto;color:#fff}
+	.service-detail-main :global(.lightbox__dialog){color:#fff;background:#0c1218;border:0;border-radius:0}.service-detail-main :global(.lightbox__close),.service-detail-main :global(.lightbox__nav){color:#fff;background:#111922;border-color:#ffffff80}
+	@media(max-width:56.25rem){.service-hero__media{width:100%;opacity:.28}.service-hero::after{background:linear-gradient(90deg,#111922f2,#111922c4)}.service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.equipment-layout,.rescue-layout{grid-template-columns:minmax(0,1fr);gap:2.5rem}.service-detail-layout{grid-template-columns:minmax(0,1fr);gap:2.5rem}.service-sidebar{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.process-step{gap:2.5rem}.service-quick-banner__inner{align-items:flex-start;flex-direction:column}.journey__cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:2.4rem .8rem}.journey__track{display:none}.journey-card::before{top:-1.55rem}}
+	@media(max-width:37.5rem){.service-hero{min-height:0}.service-hero__inner{padding-block:2rem}.service-hero h1{font-size:2.25rem}.service-section{padding-block:2.25rem}.service-grid{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(14rem,1fr);gap:.55rem}.service-card:first-child,.service-card:last-child{grid-column:auto}.service-card__copy{padding:1.1rem 3.1rem 1.1rem 1.1rem}.service-card h3{font-size:1.05rem}.service-card p{display:-webkit-box}.equipment-photo{height:16rem}.detail-photo{height:17rem}.detail-cta{align-items:stretch;flex-direction:column}.detail-cta .button{width:100%}.service-sidebar{grid-template-columns:minmax(0,1fr)}.rescue-photo{min-height:17rem}.journey{margin-bottom:2.75rem;padding:0 0 0 1rem}.journey__cards{grid-template-columns:minmax(0,1fr);gap:.75rem}.journey-card::before{top:50%;left:-1.15rem;transform:translateY(-50%)}.process-steps{gap:2.5rem}.process-step,.process-step:nth-child(even){grid-template-columns:minmax(0,1fr);gap:1.5rem}.process-step:nth-child(even) figure{order:0}.process-step figure{height:16rem}.service-quick-banner .button{width:100%}}
+	@media(prefers-reduced-motion:reduce){.service-card__media :global(img),.detail-photo :global(img),.journey__track>span,.journey__track>i,.journey-card{transition:none}}
+</style>

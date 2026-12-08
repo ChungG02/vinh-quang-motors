@@ -1,0 +1,181 @@
+---
+import { decodeSlug, getEmDashEntry } from "emdash";
+import Base from "@layouts/Base.astro";
+import { toPostCardProps } from "@components/post";
+import { loadListing } from "@queries/listing";
+import { loadTerm } from "@queries/term";
+import QuestionArchive from "@site/compositions/QuestionArchive.astro";
+import TaxonomyArchive from "@site/compositions/TaxonomyArchive.astro";
+import { createDateFormatter, resolveSiteLocale } from "@site/config/locale";
+import { getSiteMessages } from "@site/config/messages";
+import { entryHref, homeHref, termHref, toTermLinks } from "@site/config/url-policy";
+
+const locale = resolveSiteLocale(Astro.currentLocale);
+const messages = getSiteMessages(locale);
+const slug = decodeSlug(Astro.params.slug);
+
+if (!slug) return new Response(null, { status: 404 });
+
+const isQuestionArchive = slug === "hoi-dap-ky-thuat";
+const formatDate = createDateFormatter(locale, isQuestionArchive ? "iso" : "long");
+
+const {
+	term,
+	error: termError,
+	cacheHint: termCacheHint,
+} = await loadTerm("category", slug, { locale });
+
+if (termError) {
+	console.error(`[category:${locale}:${slug}] Failed to load term:`, termError);
+	return new Response("Unable to load category", { status: 500 });
+}
+
+if (!term) return new Response(null, { status: 404 });
+
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+const categoryHref = termHref("category", term, locale);
+
+const listing = await loadListing("posts", {
+	locale,
+	where: { category: term.slug },
+	orderBy: { published_at: "desc" },
+	limit: isQuestionArchive ? 12 : 20,
+	cursor,
+	includeTerms: ["category", "tag"],
+});
+
+if (listing.error) {
+	console.error(
+		`[category:${locale}:${term.slug}] Failed to load posts:`,
+		listing.error,
+	);
+	return new Response("Unable to load category", { status: 500 });
+}
+
+if (Astro.cache?.enabled) {
+	Astro.cache.set(termCacheHint);
+	Astro.cache.set(listing.cacheHint);
+}
+
+const postCards = listing.entries.map((post) =>
+	toPostCardProps(post, {
+		href: entryHref("posts", post, locale),
+		categories: toTermLinks(
+			"category",
+			listing.getTerms("category", post.data.id),
+			locale,
+		),
+		tags: toTermLinks(
+			"tag",
+			listing.getTerms("tag", post.data.id),
+			locale,
+		),
+		formatDate,
+	}),
+);
+
+function questionFilterTags(index: number): string[] {
+	const post = listing.entries[index];
+	if (!post) return [];
+	const tags = listing.getTerms("tag", post.data.id).map((term) => term.slug);
+	const text = `${post.data.title} ${post.data.excerpt ?? ""} ${tags.join(" ")}`.toLocaleLowerCase("vi");
+	const filters = new Set<string>();
+	if (/hộp số|hop-so/.test(text)) filters.add("hop-so");
+	if (/động cơ|dong-co|ắc quy|máy nổ|máy nguội/.test(text)) filters.add("dong-co");
+	if (/điều hòa|dieu-hoa|máy lạnh|máy súc/.test(text)) filters.add("dieu-hoa");
+	if (/phanh|abs/.test(text)) filters.add("phanh");
+	if (/làm mát|lam-mat|nước mát|nước làm mát|van hằng nhiệt|nóng máy/.test(text)) filters.add("lam-mat");
+	return [...filters];
+}
+
+const questionCards = postCards.map((post, index) => ({
+	...post,
+	filterTags: questionFilterTags(index),
+	searchText: `${post.title} ${post.excerpt ?? ""} ${(post.tags ?? []).map((tag) => tag.label).join(" ")}`,
+}));
+
+type ArchiveAction = { title: string; excerpt?: string | null; href: string };
+let askQuestion: ArchiveAction | null = null;
+let appointment: ArchiveAction | null = null;
+
+if (isQuestionArchive) {
+	const [questionPageResult, appointmentResult] = await Promise.all([
+		getEmDashEntry("pages", "hoi-dap-ve-o-to", { locale }),
+		getEmDashEntry("pages", "dat-lich-bao-duong-sua-chua", { locale }),
+	]);
+
+	if (Astro.cache?.enabled) {
+		Astro.cache.set(questionPageResult.cacheHint);
+		Astro.cache.set(appointmentResult.cacheHint);
+	}
+
+	if (questionPageResult.error) {
+		console.warn(`[category:${locale}:${term.slug}] Optional question form page is unavailable`, questionPageResult.error);
+	}
+	if (appointmentResult.error) {
+		console.warn(`[category:${locale}:${term.slug}] Optional appointment page is unavailable`, appointmentResult.error);
+	}
+
+	const questionPage = questionPageResult.fallbackLocale ? null : questionPageResult.entry;
+	const appointmentPage = appointmentResult.fallbackLocale ? null : appointmentResult.entry;
+	askQuestion = questionPage ? {
+		title: questionPage.data.title,
+		excerpt: questionPage.data.excerpt,
+		href: entryHref("pages", questionPage, locale),
+	} : null;
+	appointment = appointmentPage ? {
+		title: appointmentPage.data.title,
+		excerpt: appointmentPage.data.excerpt,
+		href: entryHref("pages", appointmentPage, locale),
+	} : null;
+}
+
+const firstPageHref = cursor ? categoryHref : undefined;
+const nextPageHref = listing.nextCursor
+	? `${categoryHref}?cursor=${encodeURIComponent(listing.nextCursor)}`
+	: undefined;
+
+const sections = [
+	{
+		kind: "posts" as const,
+		items: postCards,
+		pagination:
+			firstPageHref || nextPageHref
+				? {
+						ariaLabel: messages.taxonomy.category.pagination,
+						firstHref: firstPageHref,
+						nextHref: nextPageHref,
+					}
+				: undefined,
+	},
+];
+---
+
+<Base title={messages.taxonomy.category.title(term.label)} description={messages.taxonomy.category.description(term.label)}>
+	{isQuestionArchive ? (
+		<QuestionArchive
+			title={term.label}
+			summary="Thư viện giải đáp các vấn đề về vận hành, bảo dưỡng và sửa chữa ô tô."
+			heroImage={questionCards.find((question) => question.featuredImage)?.featuredImage}
+			questions={questionCards}
+			breadcrumbs={[
+				{ label: messages.shell.home, href: homeHref(locale) },
+				{ label: term.label, href: categoryHref },
+			]}
+			{askQuestion}
+			{appointment}
+			breadcrumbLabel={messages.posts.breadcrumbs}
+			readQuestionLabel={messages.posts.readMore}
+			bookInspectionLabel={messages.posts.bookInspection}
+		/>
+	) : (
+		<TaxonomyArchive
+			taxonomy="category"
+			label={term.label}
+			{sections}
+			emptyMessage={messages.taxonomy.category.empty}
+			labels={messages.taxonomy}
+			postLabels={messages.posts}
+		/>
+	)}
+</Base>

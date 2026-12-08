@@ -1,0 +1,200 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import type { MediaValue } from "emdash";
+import { Image } from "emdash/ui";
+import type { BreadcrumbItemData } from "@components/navigation";
+import { Breadcrumbs } from "@components/navigation";
+import { Container } from "@structure";
+
+interface PartItem {
+	title: string;
+	href: string;
+	excerpt?: string | null;
+	featuredImage?: MediaValue | string | null;
+	searchText: string;
+}
+
+interface AppointmentLink {
+	title: string;
+	excerpt?: string | null;
+	href: string;
+}
+
+interface Props {
+	displayTitle: string;
+	summary?: string | null;
+	heroImage?: MediaValue | string | null;
+	parts?: readonly PartItem[];
+	breadcrumbs?: readonly BreadcrumbItemData[];
+	appointment?: AppointmentLink | null;
+	titleEdit?: HTMLAttributes<"h1">;
+	summaryEdit?: HTMLAttributes<"p">;
+	breadcrumbLabel: string;
+	viewDetailsLabel: string;
+	bookInspectionLabel: string;
+}
+
+const {
+	displayTitle,
+	summary,
+	heroImage,
+	parts = [],
+	breadcrumbs = [],
+	appointment,
+	titleEdit = {},
+	summaryEdit = {},
+	breadcrumbLabel,
+	viewDetailsLabel,
+	bookInspectionLabel,
+} = Astro.props;
+---
+
+<article class="parts-page">
+	<section class="parts-hero">
+		{heroImage && <div class="parts-hero__media"><Image image={heroImage} /></div>}
+		<Container width="wide" class="parts-hero__inner">
+			<Breadcrumbs label={breadcrumbLabel} items={breadcrumbs} />
+			<h1 {...titleEdit}>{displayTitle}</h1>
+			{summary && <p {...summaryEdit}>{summary}</p>}
+		</Container>
+	</section>
+
+	<section class="parts-catalog" data-parts-catalog>
+		<Container width="wide">
+			<header class="parts-catalog__heading">
+				<p class="eyebrow">DANH MỤC PHỤ TÙNG</p>
+				<h2>Tra cứu sản phẩm theo thông tin và dòng xe phù hợp.</h2>
+			</header>
+
+			<div class="parts-toolbar">
+				<label class="sr-only" for="parts-search-input">Tìm phụ tùng</label>
+				<input id="parts-search-input" type="search" placeholder="Tìm theo tên phụ tùng..." data-parts-search />
+				<span data-parts-count>Hiển thị {parts.length} mục</span>
+			</div>
+
+			<div class="parts-grid">
+				{parts.map((part) => (
+					<article class="parts-card" data-parts-item data-search={part.searchText}>
+						<a class="parts-card__image" href={part.href} aria-label={part.title}>
+							{part.featuredImage ? <Image image={part.featuredImage} /> : <span aria-hidden="true" />}
+						</a>
+						<div class="parts-card__body">
+							<small>PHỤ TÙNG / VẬT TƯ Ô TÔ</small>
+							<h3><a href={part.href}>{part.title}</a></h3>
+							{part.excerpt && <p>{part.excerpt}</p>}
+							<a class="parts-card__more" href={part.href}>{viewDetailsLabel} <span aria-hidden="true">↗</span></a>
+						</div>
+					</article>
+				))}
+			</div>
+
+			<div class="parts-empty" data-parts-empty hidden>
+				<strong>Không tìm thấy phụ tùng phù hợp</strong>
+				<span>Hãy thử từ khóa khác hoặc liên hệ để được tư vấn.</span>
+			</div>
+		</Container>
+	</section>
+
+	{appointment && (
+		<section class="parts-cta">
+			<Container width="wide" class="parts-cta__inner">
+				<div>
+					<h2>Cần tư vấn phụ tùng cho dòng xe của bạn?</h2>
+					{appointment.excerpt && <p>{appointment.excerpt}</p>}
+				</div>
+				<a class="button button--primary" href={appointment.href}>{bookInspectionLabel} <span aria-hidden="true">↗</span></a>
+			</Container>
+		</section>
+	)}
+</article>
+
+<script>
+	document.querySelectorAll<HTMLElement>("[data-parts-catalog]").forEach((root) => {
+		const input = root.querySelector<HTMLInputElement>("[data-parts-search]");
+		const items = [...root.querySelectorAll<HTMLElement>("[data-parts-item]")];
+		const count = root.querySelector<HTMLElement>("[data-parts-count]");
+		const empty = root.querySelector<HTMLElement>("[data-parts-empty]");
+		const normalize = (value: string) => value
+			.normalize("NFD")
+			.replace(/\p{Diacritic}/gu, "")
+			.toLocaleLowerCase("vi")
+			.trim();
+
+		input?.addEventListener("input", () => {
+			const query = normalize(input.value);
+			let visible = 0;
+			items.forEach((item) => {
+				const show = !query || normalize(item.dataset.search ?? "").includes(query);
+				item.hidden = !show;
+				if (show) visible += 1;
+			});
+			if (count) count.textContent = `Hiển thị ${visible} mục`;
+			if (empty) empty.hidden = visible > 0;
+		});
+	});
+</script>
+
+<style>
+	.parts-hero { position: relative; min-height: 15.3125rem; overflow: hidden; color: #fff; background: var(--vq-coal); }
+	.parts-hero__media { position: absolute; inset: 0 0 0 auto; width: 45%; opacity: .19; -webkit-mask-image: linear-gradient(90deg,transparent,#000); mask-image: linear-gradient(90deg,transparent,#000); }
+	.parts-hero__media :global(img) { width: 100%; height: 100%; object-fit: cover; }
+	.parts-hero__inner { position: relative; z-index: 1; padding-block: 2.9375rem; }
+	.parts-hero :global(.breadcrumbs) { --breadcrumbs-color: #aebcc7; --breadcrumbs-current-color: #fff; --breadcrumbs-link-hover-color: #fff; --breadcrumbs-separator-color: #f05350; }
+	.parts-hero h1 { max-width: 56.25rem; margin: .75rem 0 .8125rem; font-size: clamp(2.1875rem,4vw,3.4375rem); font-weight: 900; }
+	.parts-hero__inner > p { max-width: 48.75rem; margin: 0; color: #d0d9df; font-size: .875rem; }
+
+	.parts-catalog { padding-block: 3.125rem; background: var(--vq-soft); }
+	.parts-catalog__heading { max-width: 58.125rem; margin-bottom: 1.625rem; }
+	.parts-catalog__heading h2 { margin: .8125rem 0 0; font-size: clamp(1.8125rem,3.25vw,2.8125rem); font-weight: 900; }
+	.parts-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1.6875rem; }
+	.parts-toolbar input { width: min(100%,24.375rem); height: 2.875rem; padding: 0 .8125rem; background: #fff; border: 1px solid #dce0e2; font-size: .75rem; }
+	.parts-toolbar span { color: var(--vq-muted); font-size: .75rem; }
+
+	.parts-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1.125rem; }
+	.parts-card { min-width: 0; padding: 1.125rem; background: #fff; border: 1px solid var(--vq-line); }
+	.parts-card[hidden] { display: none; }
+	.parts-card__image { aspect-ratio: 4/3; display: grid; place-items: center; overflow: hidden; background: #f1f2f2; text-decoration: none; }
+	.parts-card__image :global(img),.parts-card__image > span { width: 100%; height: 100%; display: block; }
+	.parts-card__image :global(img) { object-fit: cover; object-position: center; }
+	.parts-card__image > span { background: linear-gradient(130deg, #d9dddf, #f1f2f2); }
+	.parts-card__body { min-height: 12.75rem; display: flex; flex-direction: column; padding: 1.0625rem .0625rem .1875rem; }
+	.parts-card__body small { color: var(--vq-red); font-size: .625rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+	.parts-card h3 { min-height: 2.8125rem; margin: .5rem 0 .6875rem; font-size: 1.0625rem; font-weight: 800; letter-spacing: -.025em; }
+	.parts-card h3 a,.parts-card__more { text-decoration: none; }
+	.parts-card h3 a:hover { color: var(--vq-red); }
+	.parts-card p { margin: 0 0 .875rem; display: -webkit-box; overflow: hidden; color: var(--vq-muted); font-size: .75rem; line-height: 1.7; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+	.parts-card__more { margin-top: auto; color: var(--vq-red); font-size: .6875rem; font-weight: 800; text-transform: uppercase; }
+
+	.parts-empty { padding: 3.75rem 1.25rem; color: var(--vq-muted); background: #fff; text-align: center; }
+	.parts-empty strong { display: block; margin-bottom: .625rem; color: var(--vq-ink); font-size: 1.25rem; }
+	.parts-empty span { font-size: .8125rem; }
+
+	.parts-cta { padding-block: 2rem; color: #fff; background: var(--vq-coal); }
+	.parts-cta__inner { display: flex; align-items: center; justify-content: space-between; gap: 1.625rem; }
+	.parts-cta h2 { margin: 0; font-size: 1.625rem; }
+	.parts-cta p { max-width: 46rem; margin: .5rem 0 0; color: #aab6bf; font-size: .75rem; }
+	.parts-cta .button { color: #fff; }
+
+	@media (max-width: 56.25rem) {
+		.parts-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+	}
+
+	@media (max-width: 37.5rem) {
+		.parts-hero { min-height: 0; }
+		.parts-hero__media { width: 100%; opacity: .1; }
+		.parts-hero__inner { padding-block: 2rem 2.0625rem; }
+		.parts-hero h1 { font-size: 2.25rem; }
+		.parts-catalog { padding-block: 2.3125rem; }
+		.parts-catalog__heading h2 { font-size: 1.9375rem; }
+		.parts-toolbar { align-items: stretch; flex-direction: column; }
+		.parts-toolbar input { width: 100%; }
+		.parts-grid { grid-template-columns: 1fr; }
+		.parts-card__body { min-height: 0; }
+		.parts-cta__inner { align-items: stretch; flex-direction: column; }
+		.parts-cta .button { width: 100%; }
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.parts-card__image :global(img) { transition: none; }
+	}
+</style>

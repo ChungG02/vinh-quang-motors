@@ -1,0 +1,179 @@
+---
+import { decodeSlug, getEmDashEntry, getSeoMeta } from "emdash";
+import Base from "@layouts/Base.astro";
+import { resolveMediaUrl } from "@components/media";
+import { resolvePostPublishedAt, toPostCardProps } from "@components/post";
+import { loadListing } from "@queries/listing";
+import { loadSiteIdentity } from "@queries/site-identity";
+import PostDetail from "@site/compositions/PostDetail.astro";
+import {
+	createDateFormatter,
+	resolveSiteLocale,
+} from "@site/config/locale";
+import { getSiteMessages } from "@site/config/messages";
+import {
+	collectionIndexHref,
+	entryHref,
+	homeHref,
+	toTermLinks,
+} from "@site/config/url-policy";
+
+const locale = resolveSiteLocale(Astro.currentLocale);
+const messages = getSiteMessages(locale);
+const formatDate = createDateFormatter(locale, "iso");
+const slug = decodeSlug(Astro.params.slug);
+
+if (!slug) {
+	return new Response(null, { status: 404 });
+}
+
+const {
+	entry: post,
+	error: postError,
+	cacheHint,
+	fallbackLocale,
+} = await getEmDashEntry("posts", slug, { locale });
+
+if (postError) {
+	console.error(`[post:${locale}:${slug}] Failed to load post:`, postError);
+	return new Response("Unable to load post", { status: 500 });
+}
+
+// Public locale routes are strict: never render a fallback locale under the
+// requested locale URL. Each locale owns its own slug and publish state.
+if (!post || fallbackLocale) {
+	return new Response(null, { status: 404 });
+}
+
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+
+const [identityResult, appointmentResult, questionsPageResult, questionListing] = await Promise.all([
+	loadSiteIdentity(),
+	getEmDashEntry("pages", "dat-lich-bao-duong-sua-chua", { locale }),
+	getEmDashEntry("pages", "hoi-dap-ve-o-to", { locale }),
+	loadListing("posts", {
+		locale,
+		where: { category: "hoi-dap-ky-thuat" },
+		orderBy: { published_at: "desc" },
+		limit: 5,
+	}),
+]);
+
+if (appointmentResult.error || questionsPageResult.error || questionListing.error) {
+	console.error(`[post:${locale}:${slug}] Failed to load detail sidebar:`, {
+		appointment: appointmentResult.error,
+		questionsPage: questionsPageResult.error,
+		questions: questionListing.error,
+	});
+	return new Response("Unable to load post", { status: 500 });
+}
+
+if (Astro.cache?.enabled) {
+	Astro.cache.set(identityResult.cacheHint);
+	Astro.cache.set(appointmentResult.cacheHint);
+	Astro.cache.set(questionsPageResult.cacheHint);
+	Astro.cache.set(questionListing.cacheHint);
+}
+const { siteTitle } = identityResult.identity;
+
+const featuredImageUrl = resolveMediaUrl(
+	post.data.featured_image,
+	Astro.url.origin,
+);
+
+const seo = getSeoMeta(post, {
+	siteTitle,
+	siteUrl: Astro.url.origin,
+	path: Astro.url.pathname.replace(/\/$/, ""),
+	defaultOgImage: featuredImageUrl,
+});
+
+const categoryLinks = toTermLinks(
+	"category",
+	post.data.terms?.category ?? [],
+	locale,
+);
+const tagLinks = toTermLinks("tag", post.data.terms?.tag ?? [], locale);
+const postHref = entryHref("posts", post, locale);
+const postsIndexHref = collectionIndexHref("posts", locale);
+const presentation = toPostCardProps(post, {
+	href: postHref,
+	categories: categoryLinks,
+	tags: tagLinks,
+	formatDate,
+});
+
+const appointmentEntry = appointmentResult.fallbackLocale
+	? null
+	: appointmentResult.entry;
+const appointment = appointmentEntry
+	? {
+			title: appointmentEntry.data.title,
+			excerpt: appointmentEntry.data.excerpt,
+			href: entryHref("pages", appointmentEntry, locale),
+		}
+	: null;
+
+const questionsPage = questionsPageResult.fallbackLocale
+	? null
+	: questionsPageResult.entry;
+const questionsHref = questionsPage
+	? entryHref("pages", questionsPage, locale)
+	: undefined;
+const questions = questionListing.entries
+	.filter((candidate) => candidate.id !== post.id)
+	.slice(0, 4)
+	.map((question) => ({
+		title: question.data.title,
+		href: entryHref("posts", question, locale),
+	}));
+
+const category = categoryLinks[0];
+
+const breadcrumbs = [
+	{ label: messages.shell.home, href: homeHref(locale) },
+	{ label: messages.posts.title, href: postsIndexHref },
+	{ label: category?.label ?? post.data.title, href: postHref },
+];
+---
+
+<Base
+	title={seo.title}
+	pageTitle={seo.ogTitle}
+	description={seo.description}
+	image={seo.ogImage}
+	canonical={seo.canonical}
+	robots={seo.robots}
+	type="article"
+	publishedTime={resolvePostPublishedAt(post.data)?.toISOString() ?? null}
+	modifiedTime={post.data.updatedAt.toISOString()}
+	content={{ collection: "posts", id: post.data.id, slug: post.id }}
+>
+	<PostDetail
+		title={post.data.title}
+		excerpt={post.data.excerpt}
+		titleEdit={post.edit.title}
+		summaryEdit={post.edit.excerpt}
+		featuredImage={post.data.featured_image}
+		featuredImageEdit={post.edit.featured_image}
+		content={post.data.content ?? []}
+		contentEdit={post.edit.content}
+		{breadcrumbs}
+		published={presentation.published}
+		{category}
+		{appointment}
+		{questions}
+		{questionsHref}
+		{postsIndexHref}
+		labels={{
+			breadcrumbs: messages.posts.breadcrumbs,
+			description: messages.posts.description,
+			articleLabel: messages.posts.articleLabel,
+			backToArchive: messages.posts.backToArchive,
+			bookInspection: messages.posts.bookInspection,
+			relatedQuestions: messages.posts.relatedQuestions,
+			viewQuestions: messages.posts.viewQuestions,
+			aiImageDisclosure: messages.posts.aiImageDisclosure,
+		}}
+	/>
+</Base>

@@ -1,0 +1,111 @@
+---
+import { getEmDashEntry } from "emdash";
+import Base from "@layouts/Base.astro";
+import { toPostCardProps } from "@components/post";
+import { loadListing } from "@queries/listing";
+import PostArchive from "@site/compositions/PostArchive.astro";
+import { createDateFormatter, resolveSiteLocale } from "@site/config/locale";
+import { getSiteMessages } from "@site/config/messages";
+import {
+	collectionIndexHref,
+	entryHref,
+	homeHref,
+	toTermLinks,
+} from "@site/config/url-policy";
+
+const locale = resolveSiteLocale(Astro.currentLocale);
+const messages = getSiteMessages(locale);
+const formatDate = createDateFormatter(locale, "iso");
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+const postsHref = collectionIndexHref("posts", locale);
+
+const [listing, appointmentResult] = await Promise.all([
+	loadListing("posts", {
+		locale,
+		orderBy: { published_at: "desc" },
+		limit: 6,
+		cursor,
+		includeTerms: ["category", "tag"],
+	}),
+	getEmDashEntry("pages", "dat-lich-bao-duong-sua-chua", { locale }),
+]);
+
+if (listing.error) {
+	console.error(`[posts:${locale}] Failed to load listing:`, listing.error);
+	return new Response("Unable to load posts", { status: 500 });
+}
+
+if (appointmentResult.error) {
+	console.error(`[posts:${locale}] Failed to load appointment CTA:`, appointmentResult.error);
+	return new Response("Unable to load posts", { status: 500 });
+}
+
+if (Astro.cache?.enabled) {
+	Astro.cache.set(listing.cacheHint);
+	Astro.cache.set(appointmentResult.cacheHint);
+}
+
+const postCards = listing.entries.map((post) =>
+	toPostCardProps(post, {
+		href: entryHref("posts", post, locale),
+		categories: toTermLinks(
+			"category",
+			listing.getTerms("category", post.data.id),
+			locale,
+		),
+		tags: toTermLinks(
+			"tag",
+			listing.getTerms("tag", post.data.id),
+			locale,
+		),
+		formatDate,
+	}),
+);
+
+const firstPageHref = cursor ? postsHref : undefined;
+const nextPageHref = listing.nextCursor
+	? `${postsHref}?cursor=${encodeURIComponent(listing.nextCursor)}`
+	: undefined;
+
+const appointmentEntry = appointmentResult.fallbackLocale
+	? null
+	: appointmentResult.entry;
+const appointment = appointmentEntry
+	? {
+			title: appointmentEntry.data.title,
+			excerpt: appointmentEntry.data.excerpt,
+			href: entryHref("pages", appointmentEntry, locale),
+		}
+	: null;
+
+const heroImage = postCards.find((post) => post.featuredImage)?.featuredImage;
+const breadcrumbs = [
+	{ label: messages.shell.home, href: homeHref(locale) },
+	{ label: messages.posts.title, href: postsHref },
+];
+---
+
+<Base title={messages.posts.title} description={messages.posts.description}>
+	<PostArchive
+		posts={postCards}
+		{heroImage}
+		{breadcrumbs}
+		{appointment}
+		{firstPageHref}
+		{nextPageHref}
+		labels={{
+			title: messages.posts.title,
+			summary: messages.posts.description,
+			archiveEyebrow: messages.posts.archiveEyebrow,
+			archiveTitle: messages.posts.archiveTitle,
+			archiveSummary: messages.posts.archiveSummary,
+			empty: messages.posts.empty,
+			firstPage: messages.posts.firstPage,
+			nextPage: messages.posts.nextPage,
+			pagination: messages.posts.pagination,
+			readMore: messages.posts.readMore,
+			bookInspection: messages.posts.bookInspection,
+			breadcrumbs: messages.posts.breadcrumbs,
+		}}
+	/>
+</Base>

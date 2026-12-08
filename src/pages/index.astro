@@ -1,0 +1,352 @@
+---
+import { getEmDashEntry, getTaxonomyTermsWithCacheHint } from "emdash";
+import type { MediaValue, PortableTextBlock } from "emdash";
+import Base from "@layouts/Base.astro";
+import { toPostCardProps } from "@components/post";
+import { loadListing } from "@queries/listing";
+import { loadSiteIdentity } from "@queries/site-identity";
+import HomePage from "@site/compositions/HomePage.astro";
+import { createDateFormatter, resolveSiteLocale } from "@site/config/locale";
+import { getSiteMessages } from "@site/config/messages";
+import { servicePageHref } from "@site/config/service-pages";
+import {
+	collectionIndexHref,
+	entryHref,
+	localizePublicHref,
+	termHref,
+	toTermLinks,
+} from "@site/config/url-policy";
+
+const locale = resolveSiteLocale(Astro.currentLocale);
+const messages = getSiteMessages(locale);
+const formatDate = createDateFormatter(locale);
+
+const [
+	homeResult,
+	aboutResult,
+	serviceResult,
+	processResult,
+	questionsPageResult,
+	appointmentResult,
+	contactResult,
+	brandReferenceResult,
+	serviceListing,
+	latestListing,
+	questionListing,
+	categoryResult,
+	identityResult,
+] = await Promise.all([
+	getEmDashEntry("pages", "trang-chu", { locale }),
+	getEmDashEntry("pages", "gioi-thieu", { locale }),
+	getEmDashEntry("pages", "dich-vu", { locale }),
+	getEmDashEntry("pages", "quy-trinh-ky-thuat", { locale }),
+	getEmDashEntry("pages", "hoi-dap-ve-o-to", { locale }),
+	getEmDashEntry("pages", "dat-lich-bao-duong-sua-chua", { locale }),
+	getEmDashEntry("pages", "lien-he", { locale }),
+	getEmDashEntry("pages", "danh-sach-hang-xe-va-dong-xe", { locale }),
+	loadListing("services", {
+		locale,
+		status: "published",
+		limit: 20,
+	}),
+	loadListing("posts", {
+		locale,
+		orderBy: { published_at: "desc" },
+		limit: 6,
+		includeTerms: ["category", "tag"],
+	}),
+	loadListing("posts", {
+		locale,
+		where: { category: "hoi-dap-ky-thuat" },
+		orderBy: { published_at: "desc" },
+		limit: 4,
+		includeTerms: ["category", "tag"],
+	}),
+	getTaxonomyTermsWithCacheHint("category", {
+		includeCounts: false,
+		locale,
+	}),
+	loadSiteIdentity(),
+]);
+
+const pageResults = [
+	homeResult,
+	aboutResult,
+	serviceResult,
+	processResult,
+	questionsPageResult,
+	appointmentResult,
+	contactResult,
+	brandReferenceResult,
+];
+
+if (pageResults.some((result) => result.error) || serviceListing.error || latestListing.error || questionListing.error) {
+	console.error(`[home:${locale}] Failed to load Vinh Quang homepage data`, {
+		pages: pageResults.map((result) => result.error).filter(Boolean),
+		services: serviceListing.error,
+		latestPosts: latestListing.error,
+		questions: questionListing.error,
+	});
+	return new Response("Unable to load homepage content", { status: 500 });
+}
+
+if (Astro.cache?.enabled) {
+	for (const result of pageResults) Astro.cache.set(result.cacheHint);
+	Astro.cache.set(serviceListing.cacheHint);
+	Astro.cache.set(latestListing.cacheHint);
+	Astro.cache.set(questionListing.cacheHint);
+	Astro.cache.set(categoryResult.cacheHint);
+	Astro.cache.set(identityResult.cacheHint);
+}
+
+const { siteTitle, siteTagline } = identityResult.identity;
+
+function toPageCard(result: typeof homeResult) {
+	const entry = result.fallbackLocale ? null : result.entry;
+	if (!entry) return null;
+
+	const contentImages = (entry.data.content ?? [])
+		.map((block) => {
+			const candidate = block as PortableTextBlock & {
+				_type?: string;
+				asset?: MediaValue | string | Record<string, unknown> | null;
+				alt?: string;
+				width?: number;
+				height?: number;
+			};
+			if (candidate._type !== "image" || !candidate.asset) return null;
+			if (typeof candidate.asset === "string") return candidate.asset;
+			const asset = candidate.asset as Record<string, unknown>;
+			if (typeof asset.id === "string") return candidate.asset as MediaValue;
+			const id = typeof asset._ref === "string" ? asset._ref : "";
+			const src = typeof asset.url === "string" ? asset.url : undefined;
+			if (!id && !src) return null;
+			return {
+				id,
+				src,
+				provider: typeof asset.provider === "string" ? asset.provider : undefined,
+				alt: candidate.alt,
+				width: candidate.width,
+				height: candidate.height,
+			} satisfies MediaValue;
+		})
+		.filter((image): image is MediaValue | string => Boolean(image));
+
+	return {
+		id: entry.data.id,
+		title: entry.data.title,
+		excerpt: entry.data.excerpt,
+		featuredImage: entry.data.featured_image ?? contentImages[0],
+		contentImages,
+		content: entry.data.content ?? [],
+		layout: entry.data.layout ?? [],
+		href: entryHref("pages", entry, locale),
+		titleEdit: entry.edit.title,
+		excerptEdit: entry.edit.excerpt,
+		imageEdit: entry.edit.featured_image,
+		contentEdit: entry.edit.content,
+		layoutEdit: entry.edit.layout,
+	};
+}
+
+const [
+	home,
+	about,
+	service,
+	processPage,
+	questionsPage,
+	appointment,
+	contact,
+	brandReference,
+] = pageResults.map(toPageCard);
+
+const processServiceEntry = serviceListing.entries.find(
+	(entry) => (entry.data as Record<string, unknown>).service_key === "process",
+);
+const processServiceData = processServiceEntry?.data as Record<string, unknown> | undefined;
+const process = processServiceEntry && processServiceData ? {
+	id: String(processServiceData.id ?? processServiceEntry.id),
+	title: String(processServiceData.title ?? processPage?.title ?? "Quy trình kỹ thuật"),
+	excerpt: typeof processServiceData.summary === "string" ? processServiceData.summary : processPage?.excerpt,
+	featuredImage: processServiceData.image as MediaValue | string | null | undefined,
+	contentImages: [],
+	content: Array.isArray(processServiceData.content) ? processServiceData.content as PortableTextBlock[] : [],
+	layout: [],
+	href: localizePublicHref(String(processServiceData.cta_url ?? processPage?.href ?? servicePageHref("process", locale)), locale),
+	titleEdit: processServiceEntry.edit.title,
+	excerptEdit: processServiceEntry.edit.summary,
+	imageEdit: processServiceEntry.edit.image,
+	contentEdit: processServiceEntry.edit.content,
+} : processPage;
+
+const featuredPages = serviceListing.entries
+	.map((entry) => entry.data as Record<string, unknown>)
+	.filter((data) => data.enabled === true && data.show_in_archive === true)
+	.toSorted((left, right) => Number(left.sort_order) - Number(right.sort_order))
+	.map((data) => ({
+		id: String(data.id ?? ""),
+		title: String(data.title ?? ""),
+		excerpt: typeof data.summary === "string" ? data.summary : null,
+		featuredImage: data.image as MediaValue | string | null | undefined,
+		contentImages: [],
+		content: Array.isArray(data.content) ? data.content as PortableTextBlock[] : [],
+		layout: [],
+		href: localizePublicHref(String(data.cta_url ?? service?.href ?? ""), locale),
+		ctaLabel: typeof data.cta_label === "string" ? data.cta_label : "Xem dịch vụ",
+	}));
+
+type UnknownRecord = Record<string, unknown>;
+
+function record(value: unknown): UnknownRecord | null {
+	return value && typeof value === "object" ? value as UnknownRecord : null;
+}
+
+function nestedText(value: unknown): string {
+	if (typeof value === "string") return value;
+	if (Array.isArray(value)) return value.map(nestedText).join(" ");
+	const item = record(value);
+	if (!item) return "";
+	if (typeof item.text === "string") return item.text;
+	return [item.content, item.children, item.cells].map(nestedText).join(" ");
+}
+
+function firstColumnLabels(content: readonly PortableTextBlock[] | undefined): string[] {
+	const table = content?.find((block) => record(block)?._type === "table");
+	const rows = record(table)?.rows;
+	if (!Array.isArray(rows)) return [];
+	return rows.slice(1).map((row) => {
+		const cells = record(row)?.cells;
+		return Array.isArray(cells) ? nestedText(cells[0]).replace(/\s+/g, " ").trim() : "";
+	}).filter(Boolean);
+}
+
+const sourceBrands = firstColumnLabels(brandReference?.content);
+const preferredBrands = ["Toyota", "Honda", "Ford", "Nissan", "Kia", "Suzuki", "Isuzu", "Mitsubishi"];
+const brands = preferredBrands
+	.map((preferred) => sourceBrands.find((brand) => brand.localeCompare(preferred, "vi", { sensitivity: "base" }) === 0))
+	.filter((brand): brand is string => Boolean(brand));
+
+function mediaUrl(image: MediaValue | string | null | undefined): string {
+	if (typeof image === "string") return image;
+	const candidate = record(image);
+	const managed = record(candidate?.$media);
+	return typeof managed?.url === "string"
+		? managed.url
+		: typeof candidate?.src === "string" ? candidate.src
+			: typeof candidate?.url === "string" ? candidate.url : "";
+}
+
+function findImage(page: ReturnType<typeof toPageCard> | null, pattern: RegExp, fallbackIndex = 0) {
+	return page?.contentImages.find((image) => pattern.test(mediaUrl(image)))
+		?? page?.contentImages[fallbackIndex]
+		?? page?.featuredImage;
+}
+
+const galleryItems = [
+	about && { image: findImage(about, /1ANH-CONG-TY/i), label: about.title, href: about.href },
+	service && { image: findImage(service, /autel-906/i, 1), label: service.title, href: service.href },
+	service && { image: findImage(service, /AB7I8842/i, 2), label: "Trang thiết bị", href: service.href },
+].filter((item): item is { image: MediaValue | string; label: string; href: string } => Boolean(item?.image));
+
+const aboutImage = findImage(about, /AB7I8818/i, 1);
+
+function pageText(page: ReturnType<typeof toPageCard> | null): string {
+	return [page?.excerpt, nestedText(page?.content)].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+}
+
+const aboutText = pageText(about);
+const contactText = pageText(contact);
+const appointmentText = pageText(appointment);
+const foundedYear = aboutText.match(/(?:thành lập|bắt đầu)[^\d]{0,24}(19\d{2})/i)?.[1] ?? "1973";
+const contactData = contactResult.entry?.data as (NonNullable<typeof contactResult.entry>["data"] & {
+	contact_address?: string | null;
+	contact_hotline?: string | null;
+	site_logo?: MediaValue | string | null;
+}) | undefined;
+const address = contactData?.contact_address?.trim()
+	?? contactText.match(/Địa chỉ duy nhất:\s*([^]*?)(?=\s+(?:Tel|Điện thoại):|$)/i)?.[1]?.trim();
+const phone = contactData?.contact_hotline?.trim()
+	?? appointmentText.match(/(?:\+84|0)[\d.\s-]{8,15}\d/)?.[0]?.trim()
+	?? contactText.match(/(?:\+84|0)[\d.\s-]{8,15}\d/)?.[0]?.trim();
+const contactInfo = {
+	address,
+	phone,
+	telHref: phone ? `tel:${phone.replace(/[^+\d]/g, "")}` : undefined,
+};
+const siteLogoUrl = mediaUrl(contactData?.site_logo);
+
+const proofItems = [
+	{ title: `Hơn ${Math.max(1, Math.floor((new Date().getFullYear() - Number(foundedYear)) / 10) * 10)} năm`, summary: `Kinh nghiệm từ năm ${foundedYear}` },
+	{ title: "Uy tín & chất lượng", summary: aboutText.match(/Uy tín, chất lượng[^".]+/i)?.[0] ?? about?.excerpt ?? "" },
+	{ title: `${brands.length || sourceBrands.length} hãng xe`, summary: brandReference?.excerpt ?? "" },
+	{ title: "Xưởng dịch vụ", summary: aboutText.match(/xưởng dịch vụ\s*1[.,]?200\s*m\s*2/i)?.[0] ?? service?.excerpt ?? "" },
+];
+
+const posts = latestListing.entries.map((post) =>
+	toPostCardProps(post, {
+		href: entryHref("posts", post, locale),
+		categories: toTermLinks(
+			"category",
+			latestListing.getTerms("category", post.data.id),
+			locale,
+		),
+		tags: toTermLinks(
+			"tag",
+			latestListing.getTerms("tag", post.data.id),
+			locale,
+		),
+		formatDate,
+	}),
+);
+
+const questions = questionListing.entries.map((post) =>
+	toPostCardProps(post, {
+		href: entryHref("posts", post, locale),
+		categories: toTermLinks(
+			"category",
+			questionListing.getTerms("category", post.data.id),
+			locale,
+		),
+		tags: toTermLinks(
+			"tag",
+			questionListing.getTerms("tag", post.data.id),
+			locale,
+		),
+		formatDate,
+	}),
+);
+
+const categories = categoryResult.data.map((term) => ({
+	label: term.label,
+	href: termHref("category", term, locale),
+}));
+---
+
+<Base title={siteTitle} description={home?.excerpt || siteTagline}>
+	<HomePage
+		{siteTitle}
+		{siteTagline}
+		{home}
+		servicePage={service}
+		homeLayout={home?.layout}
+		{siteLogoUrl}
+		{about}
+		{process}
+		{questionsPage}
+		{appointment}
+		{contact}
+		{featuredPages}
+		{brands}
+		{galleryItems}
+		{aboutImage}
+		{proofItems}
+		{contactInfo}
+		{posts}
+		{questions}
+		{categories}
+		postsIndexHref={collectionIndexHref("posts", locale)}
+		searchHref={localizePublicHref("/search", locale)}
+		labels={messages.home}
+		postLabels={messages.posts}
+	/>
+</Base>
