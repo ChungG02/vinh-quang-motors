@@ -13,10 +13,15 @@ import VinhQuangStaticPage from "@site/compositions/VinhQuangStaticPage.astro";
 import { resolveSiteLocale } from "@site/config/locale";
 import { getSiteMessages } from "@site/config/messages";
 import {
-	getServicePageRoute,
-	servicePageHref,
+  getServicePageRoute,
+  servicePageHref,
 } from "@site/config/service-pages";
-import { entryHref, homeHref, localizePublicHref } from "@site/config/url-policy";
+import {
+  entryHref,
+  homeHref,
+  localizePublicHref,
+  translationHref,
+} from "@site/config/url-policy";
 
 const locale = resolveSiteLocale(Astro.currentLocale);
 const messages = getSiteMessages(locale);
@@ -24,19 +29,32 @@ const requestedSlug = decodeSlug(Astro.params.slug);
 
 if (!requestedSlug) return new Response(null, { status: 404 });
 
+// FUNC-004: the old published confirmation must never imply a successful submission.
+// Real acknowledgements are inline and only shown after the API stores a record.
+if (requestedSlug === "da-gui-cau-hoi-thanh-cong") {
+  return new Response(null, {
+    status: 303,
+    headers: {
+      Location: translationHref("pages", "hoi-dap-ve-o-to", locale),
+      "Cache-Control": "no-store",
+      "X-Robots-Tag": "noindex, nofollow",
+    },
+  });
+}
+
 const serviceRoute = getServicePageRoute(requestedSlug);
 const slug = serviceRoute?.sourceSlug ?? requestedSlug;
 
 const {
-	entry: page,
-	error: pageError,
-	cacheHint,
-	fallbackLocale,
+  entry: page,
+  error: pageError,
+  cacheHint,
+  fallbackLocale,
 } = await getEmDashEntry("pages", slug, { locale });
 
 if (pageError) {
-	console.error(`[page:${locale}:${slug}] Failed to load page:`, pageError);
-	return new Response("Unable to load page", { status: 500 });
+  console.error(`[page:${locale}:${slug}] Failed to load page:`, pageError);
+  return new Response("Unable to load page", { status: 500 });
 }
 
 if (!page || fallbackLocale) return new Response(null, { status: 404 });
@@ -47,239 +65,252 @@ if (Astro.cache?.enabled) Astro.cache.set(identityResult.cacheHint);
 const { siteTitle } = identityResult.identity;
 
 const featuredImageUrl = resolveMediaUrl(
-	page.data.featured_image,
-	Astro.url.origin,
+  page.data.featured_image,
+  Astro.url.origin,
 );
 
 const seo = getSeoMeta(page, {
-	siteTitle,
-	siteUrl: Astro.url.origin,
-	path: Astro.url.pathname.replace(/\/$/, ""),
-	defaultOgImage: featuredImageUrl,
+  siteTitle,
+  siteUrl: Astro.url.origin,
+  path: Astro.url.pathname.replace(/\/$/, ""),
+  defaultOgImage: featuredImageUrl,
 });
 
 const pageHref = serviceRoute
-	? servicePageHref(serviceRoute.key, locale)
-	: entryHref("pages", page, locale);
+  ? servicePageHref(serviceRoute.key, locale)
+  : entryHref("pages", page, locale);
 const breadcrumbs = [
-	{ label: messages.shell.home, href: homeHref(locale) },
-	{ label: serviceRoute?.title ?? page.data.title, href: pageHref },
+  { label: messages.shell.home, href: homeHref(locale) },
+  { label: serviceRoute?.title ?? page.data.title, href: pageHref },
 ];
 const variant = page.data.template === "Landing" ? "landing" : "default";
 const formKind =
-	slug === "dat-lich-bao-duong-sua-chua"
-		? "appointment"
-		: slug === "hoi-dap-ve-o-to"
-			? "question"
-			: null;
+  slug === "dat-lich-bao-duong-sua-chua"
+    ? "appointment"
+    : slug === "hoi-dap-ve-o-to"
+      ? "question"
+      : null;
 
 type StaticPageKind = "contact" | "appointment";
 type UnknownRecord = Record<string, unknown>;
 type ContactPhone = { label: string; href: string; name?: string };
 type AboutTimelineItem = { year: string; text: string };
 type AboutMediaItem = {
-	title: string;
-	description?: string;
-	image: MediaValue | string;
-	imageUrl: string;
-	label?: string;
+  title: string;
+  description?: string;
+  image: MediaValue | string;
+  imageUrl: string;
+  label?: string;
 };
 
 interface StaticPageData {
-	kind: StaticPageKind;
-	displayTitle: string;
-	heroSummary: string;
-	heroImage?: MediaValue | string | null;
-	facilityImage?: MediaValue | string | null;
-	companyName: string;
-	contact: {
-		address?: string;
-		mainPhone?: ContactPhone;
-		landlines: ContactPhone[];
-		email?: string;
-		rescuePhones: ContactPhone[];
-	};
-	mapHref?: string;
-	mapEmbedHref?: string;
-	appointmentHref?: string;
-	brands: string[];
-	serviceOptions: string[];
-	contactTopics: string[];
+  kind: StaticPageKind;
+  displayTitle: string;
+  heroSummary: string;
+  heroImage?: MediaValue | string | null;
+  facilityImage?: MediaValue | string | null;
+  companyName: string;
+  contact: {
+    address?: string;
+    mainPhone?: ContactPhone;
+    landlines: ContactPhone[];
+    email?: string;
+    rescuePhones: ContactPhone[];
+  };
+  mapHref?: string;
+  mapEmbedHref?: string;
+  appointmentHref?: string;
+  brands: string[];
+  serviceOptions: string[];
+  contactTopics: string[];
 }
 
 interface AboutPageData {
-	displayTitle: string;
-	heroImage?: MediaValue | string | null;
-	companyImage?: MediaValue | string | null;
-	companyName: string;
-	storyLead: string;
-	storyBody: string;
-	missionQuote?: string;
-	facilityFact?: string;
-	timeline: AboutTimelineItem[];
-	equipment: AboutMediaItem[];
-	staffFact?: string;
-	certificates: AboutMediaItem[];
-	serviceHref?: string;
-	appointmentHref?: string;
-	appointmentTitle?: string;
-	appointmentSummary?: string | null;
+  displayTitle: string;
+  heroImage?: MediaValue | string | null;
+  companyImage?: MediaValue | string | null;
+  companyName: string;
+  storyLead: string;
+  storyBody: string;
+  missionQuote?: string;
+  facilityFact?: string;
+  timeline: AboutTimelineItem[];
+  equipment: AboutMediaItem[];
+  staffFact?: string;
+  certificates: AboutMediaItem[];
+  serviceHref?: string;
+  appointmentHref?: string;
+  appointmentTitle?: string;
+  appointmentSummary?: string | null;
 }
 
 interface PartsPageData {
-	displayTitle: string;
-	summary?: string | null;
-	heroImage?: MediaValue | string | null;
-	parts: {
-		title: string;
-		href: string;
-		excerpt?: string | null;
-		featuredImage?: MediaValue | string | null;
-		searchText: string;
-	}[];
-	appointment?: {
-		title: string;
-		excerpt?: string | null;
-		href: string;
-	} | null;
+  displayTitle: string;
+  summary?: string | null;
+  heroImage?: MediaValue | string | null;
+  parts: {
+    title: string;
+    href: string;
+    excerpt?: string | null;
+    featuredImage?: MediaValue | string | null;
+    searchText: string;
+  }[];
+  appointment?: {
+    title: string;
+    excerpt?: string | null;
+    href: string;
+  } | null;
 }
 
 interface ServiceAction {
-	title: string;
-	href: string;
-	summary?: string | null;
+  title: string;
+  href: string;
+  summary?: string | null;
 }
 
 interface ServicePageData {
-	mode: "archive" | "detail" | "rescue" | "process";
-	title: string;
-	summary?: string | null;
-	heroImage?: MediaValue | string | null;
-	heroImageUrl?: string;
-	content?: PortableTextBlock[];
-	titleEdit?: typeof page.edit.title;
-	summaryEdit?: typeof page.edit.excerpt;
-	contentEdit?: typeof page.edit.content;
-	serviceCards?: {
-		number: string;
-		title: string;
-		href: string;
-		summary?: string | null;
-		image?: MediaValue | string | null;
-		ctaLabel?: string | null;
-	}[];
-	equipmentTitle?: string;
-	equipmentSummary?: string;
-	equipmentItems?: string[];
-	equipmentImage?: MediaValue | string | null;
-	process?: ServiceAction | null;
-	appointment?: ServiceAction | null;
-	contact?: ServiceAction | null;
-	relatedQuestions?: { title: string; href: string }[];
-	rescuePhones?: ContactPhone[];
-	rescueBody?: string;
-	rescueNote?: string;
-	processSteps?: {
-		number: string;
-		title: string;
-		description: string;
-		image?: MediaValue | string | null;
-	}[];
+  mode: "archive" | "detail" | "rescue" | "process";
+  title: string;
+  summary?: string | null;
+  heroImage?: MediaValue | string | null;
+  heroImageUrl?: string;
+  content?: PortableTextBlock[];
+  titleEdit?: typeof page.edit.title;
+  summaryEdit?: typeof page.edit.excerpt;
+  contentEdit?: typeof page.edit.content;
+  serviceCards?: {
+    number: string;
+    title: string;
+    href: string;
+    summary?: string | null;
+    image?: MediaValue | string | null;
+    ctaLabel?: string | null;
+  }[];
+  equipmentTitle?: string;
+  equipmentSummary?: string;
+  equipmentItems?: string[];
+  equipmentImage?: MediaValue | string | null;
+  process?: ServiceAction | null;
+  appointment?: ServiceAction | null;
+  contact?: ServiceAction | null;
+  relatedQuestions?: { title: string; href: string }[];
+  rescuePhones?: ContactPhone[];
+  rescueBody?: string;
+  rescueNote?: string;
+  processSteps?: {
+    number: string;
+    title: string;
+    description: string;
+    image?: MediaValue | string | null;
+  }[];
 }
 
 function record(value: unknown): UnknownRecord | null {
-	return value && typeof value === "object" ? value as UnknownRecord : null;
+  return value && typeof value === "object" ? (value as UnknownRecord) : null;
 }
 
 function nestedText(value: unknown): string {
-	if (typeof value === "string") return value;
-	if (Array.isArray(value)) return value.map(nestedText).join(" ");
-	const item = record(value);
-	if (!item) return "";
-	if (typeof item.text === "string") return item.text;
-	return [item.content, item.children, item.cells].map(nestedText).join(" ");
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(nestedText).join(" ");
+  const item = record(value);
+  if (!item) return "";
+  if (typeof item.text === "string") return item.text;
+  return [item.content, item.children, item.cells].map(nestedText).join(" ");
 }
 
 function pageText(entry: typeof page | null | undefined): string {
-	return [entry?.data.excerpt, nestedText(entry?.data.content)]
-		.filter(Boolean)
-		.join(" ")
-		.replace(/\s+/g, " ")
-		.trim();
+  return [entry?.data.excerpt, nestedText(entry?.data.content)]
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function contentImage(block: PortableTextBlock): MediaValue | string | null {
-	const candidate = block as PortableTextBlock & {
-		_type?: string;
-		asset?: MediaValue | string | UnknownRecord | null;
-		alt?: string;
-		width?: number;
-		height?: number;
-	};
-	if (candidate._type !== "image" || !candidate.asset) return null;
-	if (typeof candidate.asset === "string") return candidate.asset;
-	const asset = record(candidate.asset);
-	if (!asset) return null;
-	if (record(asset.$media) || typeof asset.id === "string") {
-		return candidate.asset as MediaValue;
-	}
-	const id = typeof asset._ref === "string" ? asset._ref : "";
-	const src = typeof asset.url === "string" ? asset.url : undefined;
-	if (!id && !src) return null;
-	return {
-		id,
-		src,
-		provider: typeof asset.provider === "string" ? asset.provider : undefined,
-		alt: candidate.alt,
-		width: candidate.width,
-		height: candidate.height,
-	} as MediaValue;
+  const candidate = block as PortableTextBlock & {
+    _type?: string;
+    asset?: MediaValue | string | UnknownRecord | null;
+    alt?: string;
+    width?: number;
+    height?: number;
+  };
+  if (candidate._type !== "image" || !candidate.asset) return null;
+  if (typeof candidate.asset === "string") return candidate.asset;
+  const asset = record(candidate.asset);
+  if (!asset) return null;
+  if (record(asset.$media) || typeof asset.id === "string") {
+    return candidate.asset as MediaValue;
+  }
+  const id = typeof asset._ref === "string" ? asset._ref : "";
+  const src = typeof asset.url === "string" ? asset.url : undefined;
+  if (!id && !src) return null;
+  return {
+    id,
+    src,
+    provider: typeof asset.provider === "string" ? asset.provider : undefined,
+    alt: candidate.alt,
+    width: candidate.width,
+    height: candidate.height,
+  } as MediaValue;
 }
 
-function contentImages(entry: typeof page | null | undefined): (MediaValue | string)[] {
-	return (entry?.data.content ?? [])
-		.map(contentImage)
-		.filter((image): image is MediaValue | string => Boolean(image));
+function contentImages(
+  entry: typeof page | null | undefined,
+): (MediaValue | string)[] {
+  return (entry?.data.content ?? [])
+    .map(contentImage)
+    .filter((image): image is MediaValue | string => Boolean(image));
 }
 
 function mediaUrl(image: MediaValue | string | null | undefined): string {
-	if (typeof image === "string") return image;
-	const candidate = record(image);
-	const managed = record(candidate?.$media);
-	return typeof managed?.url === "string"
-		? managed.url
-		: typeof candidate?.src === "string"
-			? candidate.src
-			: typeof candidate?.url === "string" ? candidate.url : "";
+  if (typeof image === "string") return image;
+  const candidate = record(image);
+  const managed = record(candidate?.$media);
+  return typeof managed?.url === "string"
+    ? managed.url
+    : typeof candidate?.src === "string"
+      ? candidate.src
+      : typeof candidate?.url === "string"
+        ? candidate.url
+        : "";
 }
 
-function firstColumnLabels(content: readonly PortableTextBlock[] | undefined): string[] {
-	const table = content?.find((block) => record(block)?._type === "table");
-	const rows = record(table)?.rows;
-	if (!Array.isArray(rows)) return [];
-	return rows.slice(1).map((row) => {
-		const cells = record(row)?.cells;
-		return Array.isArray(cells)
-			? nestedText(cells[0]).replace(/\s+/g, " ").trim()
-			: "";
-	}).filter(Boolean);
+function firstColumnLabels(
+  content: readonly PortableTextBlock[] | undefined,
+): string[] {
+  const table = content?.find((block) => record(block)?._type === "table");
+  const rows = record(table)?.rows;
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .slice(1)
+    .map((row) => {
+      const cells = record(row)?.cells;
+      return Array.isArray(cells)
+        ? nestedText(cells[0]).replace(/\s+/g, " ").trim()
+        : "";
+    })
+    .filter(Boolean);
 }
 
 function phoneValues(text: string): string[] {
-	const values = [...text.matchAll(/(?:\+84|0)(?:[\s().-]*\d){8,10}/g)]
-		.map((match) => match[0].trim());
-	return [...new Set(values)];
+  const values = [...text.matchAll(/(?:\+84|0)(?:[\s().-]*\d){8,10}/g)].map(
+    (match) => match[0].trim(),
+  );
+  return [...new Set(values)];
 }
 
 function toPhone(value: string | undefined): ContactPhone | undefined {
-	return value
-		? { label: value, href: `tel:${value.replace(/[^+\d]/g, "")}` }
-		: undefined;
+  return value
+    ? { label: value, href: `tel:${value.replace(/[^+\d]/g, "")}` }
+    : undefined;
 }
 
-const staticPageKind: StaticPageKind | null = slug === "lien-he"
-	? "contact"
-	: slug === "dat-lich-bao-duong-sua-chua" ? "appointment" : null;
+const staticPageKind: StaticPageKind | null =
+  slug === "lien-he"
+    ? "contact"
+    : slug === "dat-lich-bao-duong-sua-chua"
+      ? "appointment"
+      : null;
 const isAboutPage = slug === "gioi-thieu";
 const isPartsPage = slug === "phu-tung-chinh-hieu";
 let staticPageData: StaticPageData | null = null;
@@ -288,626 +319,827 @@ let partsPageData: PartsPageData | null = null;
 let servicePageData: ServicePageData | null = null;
 
 if (serviceRoute) {
-	const supportSlugs = [
-		"dich-vu",
-		"dich-vu-sau-ban-hang",
-		"bao-hanh-sua-chua",
-		"cuu-ho-giao-thong",
-		"quy-trinh-ky-thuat",
-		"gioi-thieu",
-		"lien-he",
-		"dat-lich-bao-duong-sua-chua",
-	] as const;
-	const additionalSlugs = supportSlugs.filter((supportSlug) => supportSlug !== slug);
-	const [additionalResults, questionListing, serviceListing] = await Promise.all([
-		Promise.all(
-			additionalSlugs.map((supportSlug) => getEmDashEntry("pages", supportSlug, { locale })),
-		),
-		serviceRoute.mode === "detail"
-			? loadListing("posts", {
-				locale,
-				where: { category: "hoi-dap-ky-thuat" },
-				orderBy: { published_at: "desc" },
-				limit: 4,
-			})
-			: Promise.resolve(null),
-		loadListing("services", {
-			locale,
-			status: "published",
-			limit: 20,
-		}),
-	]);
+  const supportSlugs = [
+    "dich-vu",
+    "dich-vu-sau-ban-hang",
+    "bao-hanh-sua-chua",
+    "cuu-ho-giao-thong",
+    "quy-trinh-ky-thuat",
+    "gioi-thieu",
+    "lien-he",
+    "dat-lich-bao-duong-sua-chua",
+  ] as const;
+  const additionalSlugs = supportSlugs.filter(
+    (supportSlug) => supportSlug !== slug,
+  );
+  const [additionalResults, questionListing, serviceListing] =
+    await Promise.all([
+      Promise.all(
+        additionalSlugs.map((supportSlug) =>
+          getEmDashEntry("pages", supportSlug, { locale }),
+        ),
+      ),
+      serviceRoute.mode === "detail"
+        ? loadListing("posts", {
+            locale,
+            where: { category: "hoi-dap-ky-thuat" },
+            orderBy: { published_at: "desc" },
+            limit: 4,
+          })
+        : Promise.resolve(null),
+      loadListing("services", {
+        locale,
+        status: "published",
+        limit: 20,
+      }),
+    ]);
 
-	const supportError = additionalResults.find((result) => result.error)?.error;
-	if (supportError || questionListing?.error || serviceListing.error) {
-		console.error(`[page:${locale}:${requestedSlug}] Failed to load service page sources`, {
-			pages: supportError,
-			questions: questionListing?.error,
-			services: serviceListing.error,
-		});
-		return new Response("Unable to load service content", { status: 500 });
-	}
+  const supportError = additionalResults.find((result) => result.error)?.error;
+  if (supportError || questionListing?.error || serviceListing.error) {
+    console.error(
+      `[page:${locale}:${requestedSlug}] Failed to load service page sources`,
+      {
+        pages: supportError,
+        questions: questionListing?.error,
+        services: serviceListing.error,
+      },
+    );
+    return new Response("Unable to load service content", { status: 500 });
+  }
 
-	if (Astro.cache?.enabled) {
-		for (const result of additionalResults) Astro.cache.set(result.cacheHint);
-		if (questionListing) Astro.cache.set(questionListing.cacheHint);
-		Astro.cache.set(serviceListing.cacheHint);
-	}
+  if (Astro.cache?.enabled) {
+    for (const result of additionalResults) Astro.cache.set(result.cacheHint);
+    if (questionListing) Astro.cache.set(questionListing.cacheHint);
+    Astro.cache.set(serviceListing.cacheHint);
+  }
 
-	function sourceEntry(sourceSlug: string): typeof page | null {
-		if (sourceSlug === slug) return page;
-		const index = additionalSlugs.indexOf(sourceSlug as typeof additionalSlugs[number]);
-		if (index < 0) return null;
-		const result = additionalResults[index];
-		return result && !result.fallbackLocale ? result.entry : null;
-	}
+  function sourceEntry(sourceSlug: string): typeof page | null {
+    if (sourceSlug === slug) return page;
+    const index = additionalSlugs.indexOf(
+      sourceSlug as (typeof additionalSlugs)[number],
+    );
+    if (index < 0) return null;
+    const result = additionalResults[index];
+    return result && !result.fallbackLocale ? result.entry : null;
+  }
 
-	const serviceEntry = sourceEntry("dich-vu");
-	const afterSalesEntry = sourceEntry("dich-vu-sau-ban-hang");
-	const rescueEntry = sourceEntry("cuu-ho-giao-thong");
-	const processEntry = sourceEntry("quy-trinh-ky-thuat");
-	const aboutEntry = sourceEntry("gioi-thieu");
-	const contactEntry = sourceEntry("lien-he");
-	const appointmentEntry = sourceEntry("dat-lich-bao-duong-sua-chua");
+  const serviceEntry = sourceEntry("dich-vu");
+  const afterSalesEntry = sourceEntry("dich-vu-sau-ban-hang");
+  const rescueEntry = sourceEntry("cuu-ho-giao-thong");
+  const processEntry = sourceEntry("quy-trinh-ky-thuat");
+  const aboutEntry = sourceEntry("gioi-thieu");
+  const contactEntry = sourceEntry("lien-he");
+  const appointmentEntry = sourceEntry("dat-lich-bao-duong-sua-chua");
 
-	if (!serviceEntry || !afterSalesEntry || !rescueEntry || !processEntry || !aboutEntry || !contactEntry || !appointmentEntry) {
-		console.error(`[page:${locale}:${requestedSlug}] Required service Page is missing`);
-		return new Response("Unable to load service content", { status: 500 });
-	}
+  if (
+    !serviceEntry ||
+    !afterSalesEntry ||
+    !rescueEntry ||
+    !processEntry ||
+    !aboutEntry ||
+    !contactEntry ||
+    !appointmentEntry
+  ) {
+    console.error(
+      `[page:${locale}:${requestedSlug}] Required service Page is missing`,
+    );
+    return new Response("Unable to load service content", { status: 500 });
+  }
 
-	const contentRecords = (entry: typeof page) => (entry.data.content ?? []).map((block, index) => ({
-		block,
-		index,
-		text: nestedText(block).replace(/\s+/g, " ").trim(),
-		image: contentImage(block),
-	}));
-	const serviceBlocks = contentRecords(serviceEntry);
-	const rescueBlocks = contentRecords(rescueEntry);
-	const aboutBlocks = contentRecords(aboutEntry);
-	const selectedServiceEntry = serviceListing.entries.find((entry) =>
-		entry.id === requestedSlug
-		|| (entry.data as Record<string, unknown>).service_key === serviceRoute.key,
-	);
-	if (!selectedServiceEntry) {
-		console.error(`[page:${locale}:${requestedSlug}] Required Service entry is missing`);
-		return new Response("Unable to load service content", { status: 500 });
-	}
-	const selectedServiceData = selectedServiceEntry.data as Record<string, unknown>;
-	const selectedServiceContent = Array.isArray(selectedServiceData.content)
-		? selectedServiceData.content as PortableTextBlock[]
-		: [];
-	const findImage = (
-		blocks: ReturnType<typeof contentRecords>,
-		pattern: RegExp,
-	): MediaValue | string | null => blocks.find((item) => item.image && pattern.test(mediaUrl(item.image)))?.image ?? null;
-	const workshopImage = findImage(aboutBlocks, /AB7I8818/i)
-		?? aboutEntry.data.featured_image
-		?? contentImages(aboutEntry)[0]
-		?? null;
-	const maintenanceImage = serviceEntry.data.featured_image
-		?? findImage(serviceBlocks, /Express-SV/i)
-		?? workshopImage;
-	const diagnosticImage = findImage(serviceBlocks, /autel-906/i) ?? maintenanceImage;
-	const selectedServiceImage = selectedServiceData.image as MediaValue | string | null | undefined;
+  const contentRecords = (entry: typeof page) =>
+    (entry.data.content ?? []).map((block, index) => ({
+      block,
+      index,
+      text: nestedText(block).replace(/\s+/g, " ").trim(),
+      image: contentImage(block),
+    }));
+  const serviceBlocks = contentRecords(serviceEntry);
+  const rescueBlocks = contentRecords(rescueEntry);
+  const aboutBlocks = contentRecords(aboutEntry);
+  const selectedServiceEntry = serviceListing.entries.find(
+    (entry) =>
+      entry.id === requestedSlug ||
+      (entry.data as Record<string, unknown>).service_key === serviceRoute.key,
+  );
+  if (!selectedServiceEntry) {
+    console.error(
+      `[page:${locale}:${requestedSlug}] Required Service entry is missing`,
+    );
+    return new Response("Unable to load service content", { status: 500 });
+  }
+  const selectedServiceData = selectedServiceEntry.data as Record<
+    string,
+    unknown
+  >;
+  const selectedServiceContent = Array.isArray(selectedServiceData.content)
+    ? (selectedServiceData.content as PortableTextBlock[])
+    : [];
+  const findImage = (
+    blocks: ReturnType<typeof contentRecords>,
+    pattern: RegExp,
+  ): MediaValue | string | null =>
+    blocks.find((item) => item.image && pattern.test(mediaUrl(item.image)))
+      ?.image ?? null;
+  const workshopImage =
+    findImage(aboutBlocks, /AB7I8818/i) ??
+    aboutEntry.data.featured_image ??
+    contentImages(aboutEntry)[0] ??
+    null;
+  const maintenanceImage =
+    serviceEntry.data.featured_image ??
+    findImage(serviceBlocks, /Express-SV/i) ??
+    workshopImage;
+  const diagnosticImage =
+    findImage(serviceBlocks, /autel-906/i) ?? maintenanceImage;
+  const selectedServiceImage = selectedServiceData.image as
+    MediaValue | string | null | undefined;
 
-	const actionFor = (entry: typeof page): ServiceAction => ({
-		title: entry.data.title,
-		href: entryHref("pages", entry, locale),
-		summary: entry.data.excerpt,
-	});
-	const appointment = actionFor(appointmentEntry);
-	const processServiceEntry = serviceListing.entries.find((entry) =>
-		(entry.data as Record<string, unknown>).service_key === "process",
-	);
-	const processServiceData = processServiceEntry?.data as Record<string, unknown> | undefined;
-	const process = {
-		title: typeof processServiceData?.title === "string" ? processServiceData.title : processEntry.data.title,
-		href: servicePageHref("process", locale),
-		summary: typeof processServiceData?.summary === "string" ? processServiceData.summary : processEntry.data.excerpt,
-	};
-	const contact = actionFor(contactEntry);
+  const actionFor = (entry: typeof page): ServiceAction => ({
+    title: entry.data.title,
+    href: entryHref("pages", entry, locale),
+    summary: entry.data.excerpt,
+  });
+  const appointment = actionFor(appointmentEntry);
+  const processServiceEntry = serviceListing.entries.find(
+    (entry) =>
+      (entry.data as Record<string, unknown>).service_key === "process",
+  );
+  const processServiceData = processServiceEntry?.data as
+    Record<string, unknown> | undefined;
+  const process = {
+    title:
+      typeof processServiceData?.title === "string"
+        ? processServiceData.title
+        : processEntry.data.title,
+    href: servicePageHref("process", locale),
+    summary:
+      typeof processServiceData?.summary === "string"
+        ? processServiceData.summary
+        : processEntry.data.excerpt,
+  };
+  const contact = actionFor(contactEntry);
 
-	const serviceCards = serviceListing.entries
-		.map((entry) => entry.data as Record<string, unknown>)
-		.filter((data) => data.enabled === true && data.show_in_archive === true)
-		.toSorted((left, right) => Number(left.sort_order) - Number(right.sort_order))
-		.map((data, index) => ({
-			number: String(index + 1).padStart(2, "0"),
-			title: String(data.title ?? ""),
-			href: localizePublicHref(String(data.cta_url ?? servicePageHref("all", locale)), locale),
-			summary: typeof data.summary === "string" ? data.summary : null,
-			image: data.image as MediaValue | string | null | undefined,
-			ctaLabel: typeof data.cta_label === "string" ? data.cta_label : "Xem dịch vụ",
-		}));
+  const serviceCards = serviceListing.entries
+    .map((entry) => entry.data as Record<string, unknown>)
+    .filter((data) => data.enabled === true && data.show_in_archive === true)
+    .toSorted(
+      (left, right) => Number(left.sort_order) - Number(right.sort_order),
+    )
+    .map((data, index) => ({
+      number: String(index + 1).padStart(2, "0"),
+      title: String(data.title ?? ""),
+      href: localizePublicHref(
+        String(data.cta_url ?? servicePageHref("all", locale)),
+        locale,
+      ),
+      summary: typeof data.summary === "string" ? data.summary : null,
+      image: data.image as MediaValue | string | null | undefined,
+      ctaLabel:
+        typeof data.cta_label === "string" ? data.cta_label : "Xem dịch vụ",
+    }));
 
-	const equipmentSummary = serviceBlocks.find((item) => /trang thiết bị dụng cụ chuyên dùng/i.test(item.text))?.text;
-	const equipmentItems = serviceBlocks
-		.filter((item) => /^(?:\d+\.\s*)?Thiết bị/i.test(item.text))
-		.map((item) => item.text.replace(/\s*:\s*$/, ""));
-	const equipmentTitle = equipmentSummary?.match(/trang thiết bị dụng cụ chuyên dùng hiện đại/i)?.[0]
-		?? equipmentItems[0]
-		?? serviceEntry.data.title;
+  const equipmentSummary = serviceBlocks.find((item) =>
+    /trang thiết bị dụng cụ chuyên dùng/i.test(item.text),
+  )?.text;
+  const equipmentItems = serviceBlocks
+    .filter((item) => /^(?:\d+\.\s*)?Thiết bị/i.test(item.text))
+    .map((item) => item.text.replace(/\s*:\s*$/, ""));
+  const equipmentTitle =
+    equipmentSummary?.match(
+      /trang thiết bị dụng cụ chuyên dùng hiện đại/i,
+    )?.[0] ??
+    equipmentItems[0] ??
+    serviceEntry.data.title;
 
-	const processImages = contentImages(processEntry);
-	const processSteps = selectedServiceContent.flatMap((block, index) => {
-		const blockRecord = record(block);
-		const children = Array.isArray(blockRecord?.children) ? blockRecord.children : [];
-		const strongText = children
-			.filter((child) => Array.isArray(record(child)?.marks) && (record(child)?.marks as unknown[]).includes("strong"))
-			.map((child) => typeof record(child)?.text === "string" ? record(child)?.text : "")
-			.join("")
-			.trim();
-		const text = nestedText(block).replace(/\s+/g, " ").trim();
-		const match = (strongText || text).match(/^Bước\s+(\d+)\s*:\s*(.+)$/i);
-		if (!match) return [];
-		const stepTitle = match[2]?.trim() ?? "";
-		const description = text.slice((strongText || `Bước ${match[1]}: ${stepTitle}`).length).trim();
-		return [{
-			number: match[1] ?? String(index + 1),
-			title: stepTitle,
-			description,
-			image: processImages[index] ?? selectedServiceImage ?? null,
-		}];
-	});
+  const processImages = contentImages(processEntry);
+  const processSteps = selectedServiceContent.flatMap((block, index) => {
+    const blockRecord = record(block);
+    const children = Array.isArray(blockRecord?.children)
+      ? blockRecord.children
+      : [];
+    const strongText = children
+      .filter(
+        (child) =>
+          Array.isArray(record(child)?.marks) &&
+          (record(child)?.marks as unknown[]).includes("strong"),
+      )
+      .map((child) =>
+        typeof record(child)?.text === "string" ? record(child)?.text : "",
+      )
+      .join("")
+      .trim();
+    const text = nestedText(block).replace(/\s+/g, " ").trim();
+    const match = (strongText || text).match(/^Bước\s+(\d+)\s*:\s*(.+)$/i);
+    if (!match) return [];
+    const stepTitle = match[2]?.trim() ?? "";
+    const description = text
+      .slice((strongText || `Bước ${match[1]}: ${stepTitle}`).length)
+      .trim();
+    return [
+      {
+        number: match[1] ?? String(index + 1),
+        title: stepTitle,
+        description,
+        image: processImages[index] ?? selectedServiceImage ?? null,
+      },
+    ];
+  });
 
-	const rescueText = pageText(rescueEntry);
-	const rescueServiceData = serviceListing.entries
-		.map((entry) => entry.data as Record<string, unknown>)
-		.find((data) => data.service_key === "rescue");
-	const rescuePhoneValues = [
-		{
-			phone: typeof rescueServiceData?.contact_phone === "string" ? rescueServiceData.contact_phone : phoneValues(rescueText)[0],
-			name: typeof rescueServiceData?.contact_name === "string" ? rescueServiceData.contact_name : undefined,
-		},
-		{
-			phone: typeof rescueServiceData?.secondary_contact_phone === "string" ? rescueServiceData.secondary_contact_phone : phoneValues(rescueText)[1],
-			name: typeof rescueServiceData?.secondary_contact_name === "string" ? rescueServiceData.secondary_contact_name : undefined,
-		},
-	];
-	const relatedQuestions = questionListing?.entries.map((entry) => ({
-		title: entry.data.title,
-		href: entryHref("posts", entry, locale),
-	})) ?? [];
-	const displayTitle = typeof selectedServiceData.title === "string"
-		? selectedServiceData.title
-		: serviceRoute.title;
-	const heroImage = selectedServiceImage
-		?? (serviceRoute.key === "all" ? serviceEntry.data.featured_image : null)
-		?? maintenanceImage;
-	const selectedServiceTexts = selectedServiceContent
-		.map((block) => nestedText(block).replace(/\s+/g, " ").trim())
-		.filter(Boolean);
+  const rescueText = pageText(rescueEntry);
+  const rescueServiceData = serviceListing.entries
+    .map((entry) => entry.data as Record<string, unknown>)
+    .find((data) => data.service_key === "rescue");
+  const rescuePhoneValues = [
+    {
+      phone:
+        typeof rescueServiceData?.contact_phone === "string"
+          ? rescueServiceData.contact_phone
+          : phoneValues(rescueText)[0],
+      name:
+        typeof rescueServiceData?.contact_name === "string"
+          ? rescueServiceData.contact_name
+          : undefined,
+    },
+    {
+      phone:
+        typeof rescueServiceData?.secondary_contact_phone === "string"
+          ? rescueServiceData.secondary_contact_phone
+          : phoneValues(rescueText)[1],
+      name:
+        typeof rescueServiceData?.secondary_contact_name === "string"
+          ? rescueServiceData.secondary_contact_name
+          : undefined,
+    },
+  ];
+  const relatedQuestions =
+    questionListing?.entries.map((entry) => ({
+      title: entry.data.title,
+      href: entryHref("posts", entry, locale),
+    })) ?? [];
+  const displayTitle =
+    typeof selectedServiceData.title === "string"
+      ? selectedServiceData.title
+      : serviceRoute.title;
+  const heroImage =
+    selectedServiceImage ??
+    (serviceRoute.key === "all" ? serviceEntry.data.featured_image : null) ??
+    maintenanceImage;
+  const selectedServiceTexts = selectedServiceContent
+    .map((block) => nestedText(block).replace(/\s+/g, " ").trim())
+    .filter(Boolean);
 
-	servicePageData = {
-		mode: serviceRoute.mode,
-		title: displayTitle,
-		summary: typeof selectedServiceData.summary === "string" ? selectedServiceData.summary : null,
-		heroImage,
-		heroImageUrl: resolveMediaUrl(heroImage, Astro.url.origin) ?? "",
-		content: selectedServiceContent,
-		titleEdit: selectedServiceEntry.edit.title,
-		summaryEdit: selectedServiceEntry.edit.summary,
-		contentEdit: selectedServiceEntry.edit.content,
-		serviceCards,
-		equipmentTitle,
-		equipmentSummary,
-		equipmentItems,
-		equipmentImage: diagnosticImage,
-		process,
-		appointment,
-		contact,
-		relatedQuestions,
-		rescuePhones: rescuePhoneValues.flatMap(({ phone, name }) => {
-			const contactPhone = toPhone(phone);
-			return contactPhone ? [{ ...contactPhone, name }] : [];
-		}),
-		rescueBody: selectedServiceTexts[0] ?? rescueBlocks[0]?.text,
-		rescueNote: selectedServiceTexts[1] ?? rescueBlocks[1]?.text,
-		processSteps,
-	};
+  servicePageData = {
+    mode: serviceRoute.mode,
+    title: displayTitle,
+    summary:
+      typeof selectedServiceData.summary === "string"
+        ? selectedServiceData.summary
+        : null,
+    heroImage,
+    heroImageUrl: resolveMediaUrl(heroImage, Astro.url.origin) ?? "",
+    content: selectedServiceContent,
+    titleEdit: selectedServiceEntry.edit.title,
+    summaryEdit: selectedServiceEntry.edit.summary,
+    contentEdit: selectedServiceEntry.edit.content,
+    serviceCards,
+    equipmentTitle,
+    equipmentSummary,
+    equipmentItems,
+    equipmentImage: diagnosticImage,
+    process,
+    appointment,
+    contact,
+    relatedQuestions,
+    rescuePhones: rescuePhoneValues.flatMap(({ phone, name }) => {
+      const contactPhone = toPhone(phone);
+      return contactPhone ? [{ ...contactPhone, name }] : [];
+    }),
+    rescueBody: selectedServiceTexts[0] ?? rescueBlocks[0]?.text,
+    rescueNote: selectedServiceTexts[1] ?? rescueBlocks[1]?.text,
+    processSteps,
+  };
 }
 
 if (staticPageKind || isAboutPage) {
-	const supportSlugs = [
-		"gioi-thieu",
-		"lien-he",
-		"dat-lich-bao-duong-sua-chua",
-		"dich-vu",
-		"dich-vu-sau-ban-hang",
-		"bao-hanh-sua-chua",
-		"cuu-ho-giao-thong",
-		"phu-tung-chinh-hieu",
-		"hoi-dap-ve-o-to",
-		"danh-sach-hang-xe-va-dong-xe",
-	] as const;
-	const optionalSlugs = supportSlugs.filter((supportSlug) => supportSlug !== slug);
-	const [optionalResults, rescueServiceListing] = await Promise.all([
-		Promise.all(optionalSlugs.map((supportSlug) => getEmDashEntry("pages", supportSlug, { locale }))),
-		staticPageKind
-			? loadListing("services", { locale, status: "published", limit: 20 })
-			: Promise.resolve(null),
-	]);
+  const supportSlugs = [
+    "gioi-thieu",
+    "lien-he",
+    "dat-lich-bao-duong-sua-chua",
+    "dich-vu",
+    "dich-vu-sau-ban-hang",
+    "bao-hanh-sua-chua",
+    "cuu-ho-giao-thong",
+    "phu-tung-chinh-hieu",
+    "hoi-dap-ve-o-to",
+    "danh-sach-hang-xe-va-dong-xe",
+  ] as const;
+  const optionalSlugs = supportSlugs.filter(
+    (supportSlug) => supportSlug !== slug,
+  );
+  const [optionalResults, rescueServiceListing] = await Promise.all([
+    Promise.all(
+      optionalSlugs.map((supportSlug) =>
+        getEmDashEntry("pages", supportSlug, { locale }),
+      ),
+    ),
+    staticPageKind
+      ? loadListing("services", { locale, status: "published", limit: 20 })
+      : Promise.resolve(null),
+  ]);
 
-	if (Astro.cache?.enabled) {
-		for (const result of optionalResults) Astro.cache.set(result.cacheHint);
-		if (rescueServiceListing) Astro.cache.set(rescueServiceListing.cacheHint);
-	}
-	if (rescueServiceListing?.error) {
-		console.error(`[page:${locale}:${slug}] Failed to load centralized rescue contacts`, rescueServiceListing.error);
-		return new Response("Unable to load contact data", { status: 500 });
-	}
+  if (Astro.cache?.enabled) {
+    for (const result of optionalResults) Astro.cache.set(result.cacheHint);
+    if (rescueServiceListing) Astro.cache.set(rescueServiceListing.cacheHint);
+  }
+  if (rescueServiceListing?.error) {
+    console.error(
+      `[page:${locale}:${slug}] Failed to load centralized rescue contacts`,
+      rescueServiceListing.error,
+    );
+    return new Response("Unable to load contact data", { status: 500 });
+  }
 
-	optionalResults.forEach((result, index) => {
-		if (result.error) {
-			console.warn(
-				`[page:${locale}:${slug}] Optional source page ${optionalSlugs[index]} is unavailable`,
-				result.error,
-			);
-		}
-	});
+  optionalResults.forEach((result, index) => {
+    if (result.error) {
+      console.warn(
+        `[page:${locale}:${slug}] Optional source page ${optionalSlugs[index]} is unavailable`,
+        result.error,
+      );
+    }
+  });
 
-	function sourceEntry(sourceSlug: string): typeof page | null {
-		if (sourceSlug === slug) return page;
-		const index = optionalSlugs.indexOf(sourceSlug as typeof optionalSlugs[number]);
-		if (index < 0) return null;
-		const result = optionalResults[index];
-		return result && !result.fallbackLocale ? result.entry : null;
-	}
+  function sourceEntry(sourceSlug: string): typeof page | null {
+    if (sourceSlug === slug) return page;
+    const index = optionalSlugs.indexOf(
+      sourceSlug as (typeof optionalSlugs)[number],
+    );
+    if (index < 0) return null;
+    const result = optionalResults[index];
+    return result && !result.fallbackLocale ? result.entry : null;
+  }
 
-	const aboutEntry = sourceEntry("gioi-thieu");
-	const contactEntry = sourceEntry("lien-he");
-	const appointmentEntry = sourceEntry("dat-lich-bao-duong-sua-chua");
-	const brandEntry = sourceEntry("danh-sach-hang-xe-va-dong-xe");
-	const serviceEntry = sourceEntry("dich-vu");
-	const structuredContact = contactEntry?.data as (NonNullable<typeof contactEntry>["data"] & {
-		contact_address?: string | null;
-		contact_hotline?: string | null;
-		contact_landline?: string | null;
-		contact_email?: string | null;
-		business_hours?: string | null;
-		map_url?: string | null;
-	}) | undefined;
-	const contactText = pageText(contactEntry);
-	const appointmentText = pageText(appointmentEntry);
-	const aboutText = pageText(aboutEntry);
-	const address = structuredContact?.contact_address?.trim()
-		?? contactText.match(/Địa chỉ duy nhất:\s*([^]*?)(?=\s+(?:Tel|Điện thoại):|$)/i)?.[1]?.trim();
-	const contactPhones = phoneValues(contactText);
-	const appointmentPhone = structuredContact?.contact_hotline?.trim() ?? phoneValues(appointmentText)[0];
-	const landlines = structuredContact?.contact_landline
-		? [structuredContact.contact_landline]
-		: contactPhones.filter((phone) => /^02/.test(phone));
-	const contactBlocks = (contactEntry?.data.content ?? []).map((block) => ({
-		style: typeof record(block)?.style === "string" ? record(block)?.style as string : "",
-		text: nestedText(block).replace(/\s+/g, " ").trim(),
-	}));
-	const rescueHeadingIndex = contactBlocks.findIndex((block) => /cứu hộ/i.test(block.text));
-	const rescueText = rescueHeadingIndex >= 0
-		? contactBlocks.slice(rescueHeadingIndex, rescueHeadingIndex + 2).map((block) => block.text).join(" ")
-		: "";
-	const rescueServiceData = rescueServiceListing?.entries
-		.map((entry) => entry.data as Record<string, unknown>)
-		.find((data) => data.service_key === "rescue");
-	const rescuePhones = [
-		{
-			phone: typeof rescueServiceData?.contact_phone === "string" ? rescueServiceData.contact_phone : phoneValues(rescueText)[0],
-			name: typeof rescueServiceData?.contact_name === "string" ? rescueServiceData.contact_name : undefined,
-		},
-		{
-			phone: typeof rescueServiceData?.secondary_contact_phone === "string" ? rescueServiceData.secondary_contact_phone : undefined,
-			name: typeof rescueServiceData?.secondary_contact_name === "string" ? rescueServiceData.secondary_contact_name : undefined,
-		},
-	].flatMap(({ phone, name }) => {
-		const contactPhone = toPhone(phone);
-		return contactPhone ? [{ ...contactPhone, name }] : [];
-	});
-	const companyName = contactBlocks[0]?.text.split(/Địa chỉ duy nhất:/i)[0]?.trim()
-		|| "CÔNG TY TNHH Ô TÔ VINH QUANG";
-	const email = structuredContact?.contact_email?.trim()
-		?? aboutText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0];
-	const aboutImages = contentImages(aboutEntry);
-	const companyImage = aboutImages.find((image) => /1ANH-CONG-TY/i.test(mediaUrl(image)))
-		?? aboutImages[0];
-	const workshopImage = aboutImages.find((image) => /AB7I8818/i.test(mediaUrl(image)))
-		?? aboutImages[1]
-		?? companyImage;
-	const mapHref = structuredContact?.map_url?.trim() || (address
-		? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
-		: undefined);
-	const mapEmbedHref = address
-		? `https://maps.google.com/maps?q=${encodeURIComponent(address)}&t=&z=15&ie=UTF8&iwloc=&output=embed`
-		: undefined;
-	const appointmentHref = appointmentEntry
-		? entryHref("pages", appointmentEntry, locale)
-		: undefined;
+  const aboutEntry = sourceEntry("gioi-thieu");
+  const contactEntry = sourceEntry("lien-he");
+  const appointmentEntry = sourceEntry("dat-lich-bao-duong-sua-chua");
+  const brandEntry = sourceEntry("danh-sach-hang-xe-va-dong-xe");
+  const serviceEntry = sourceEntry("dich-vu");
+  const structuredContact = contactEntry?.data as
+    | (NonNullable<typeof contactEntry>["data"] & {
+        contact_address?: string | null;
+        contact_hotline?: string | null;
+        contact_landline?: string | null;
+        contact_email?: string | null;
+        business_hours?: string | null;
+        map_url?: string | null;
+      })
+    | undefined;
+  const contactText = pageText(contactEntry);
+  const appointmentText = pageText(appointmentEntry);
+  const aboutText = pageText(aboutEntry);
+  const address =
+    structuredContact?.contact_address?.trim() ??
+    contactText
+      .match(/Địa chỉ duy nhất:\s*([^]*?)(?=\s+(?:Tel|Điện thoại):|$)/i)?.[1]
+      ?.trim();
+  const contactPhones = phoneValues(contactText);
+  const appointmentPhone =
+    structuredContact?.contact_hotline?.trim() ??
+    phoneValues(appointmentText)[0];
+  const landlines = structuredContact?.contact_landline
+    ? [structuredContact.contact_landline]
+    : contactPhones.filter((phone) => /^02/.test(phone));
+  const contactBlocks = (contactEntry?.data.content ?? []).map((block) => ({
+    style:
+      typeof record(block)?.style === "string"
+        ? (record(block)?.style as string)
+        : "",
+    text: nestedText(block).replace(/\s+/g, " ").trim(),
+  }));
+  const rescueHeadingIndex = contactBlocks.findIndex((block) =>
+    /cứu hộ/i.test(block.text),
+  );
+  const rescueText =
+    rescueHeadingIndex >= 0
+      ? contactBlocks
+          .slice(rescueHeadingIndex, rescueHeadingIndex + 2)
+          .map((block) => block.text)
+          .join(" ")
+      : "";
+  const rescueServiceData = rescueServiceListing?.entries
+    .map((entry) => entry.data as Record<string, unknown>)
+    .find((data) => data.service_key === "rescue");
+  const rescuePhones = [
+    {
+      phone:
+        typeof rescueServiceData?.contact_phone === "string"
+          ? rescueServiceData.contact_phone
+          : phoneValues(rescueText)[0],
+      name:
+        typeof rescueServiceData?.contact_name === "string"
+          ? rescueServiceData.contact_name
+          : undefined,
+    },
+    {
+      phone:
+        typeof rescueServiceData?.secondary_contact_phone === "string"
+          ? rescueServiceData.secondary_contact_phone
+          : undefined,
+      name:
+        typeof rescueServiceData?.secondary_contact_name === "string"
+          ? rescueServiceData.secondary_contact_name
+          : undefined,
+    },
+  ].flatMap(({ phone, name }) => {
+    const contactPhone = toPhone(phone);
+    return contactPhone ? [{ ...contactPhone, name }] : [];
+  });
+  const companyName =
+    contactBlocks[0]?.text.split(/Địa chỉ duy nhất:/i)[0]?.trim() ||
+    "CÔNG TY TNHH Ô TÔ VINH QUANG";
+  const email =
+    structuredContact?.contact_email?.trim() ??
+    aboutText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0];
+  const aboutImages = contentImages(aboutEntry);
+  const companyImage =
+    aboutImages.find((image) => /1ANH-CONG-TY/i.test(mediaUrl(image))) ??
+    aboutImages[0];
+  const workshopImage =
+    aboutImages.find((image) => /AB7I8818/i.test(mediaUrl(image))) ??
+    aboutImages[1] ??
+    companyImage;
+  const mapHref =
+    structuredContact?.map_url?.trim() ||
+    (address
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
+      : undefined);
+  const mapEmbedHref = address
+    ? `https://maps.google.com/maps?q=${encodeURIComponent(address)}&t=&z=15&ie=UTF8&iwloc=&output=embed`
+    : undefined;
+  const appointmentHref = appointmentEntry
+    ? entryHref("pages", appointmentEntry, locale)
+    : undefined;
 
-	const serviceSlugs = [
-		"dich-vu",
-		"dich-vu-sau-ban-hang",
-		"bao-hanh-sua-chua",
-		"cuu-ho-giao-thong",
-		"phu-tung-chinh-hieu",
-	] as const;
-	const serviceOptions = [...new Set(serviceSlugs
-		.map((serviceSlug) => sourceEntry(serviceSlug)?.data.title?.trim())
-		.filter((label): label is string => Boolean(label)))];
-	const contactTopics = [...new Set([
-		...serviceOptions.slice(0, 2),
-		sourceEntry("phu-tung-chinh-hieu")?.data.title?.trim(),
-		sourceEntry("hoi-dap-ve-o-to")?.data.title?.trim(),
-	].filter((label): label is string => Boolean(label)))];
+  const serviceSlugs = [
+    "dich-vu",
+    "dich-vu-sau-ban-hang",
+    "bao-hanh-sua-chua",
+    "cuu-ho-giao-thong",
+    "phu-tung-chinh-hieu",
+  ] as const;
+  const serviceOptions = [
+    ...new Set(
+      serviceSlugs
+        .map((serviceSlug) => sourceEntry(serviceSlug)?.data.title?.trim())
+        .filter((label): label is string => Boolean(label)),
+    ),
+  ];
+  const contactTopics = [
+    ...new Set(
+      [
+        ...serviceOptions.slice(0, 2),
+        sourceEntry("phu-tung-chinh-hieu")?.data.title?.trim(),
+        sourceEntry("hoi-dap-ve-o-to")?.data.title?.trim(),
+      ].filter((label): label is string => Boolean(label)),
+    ),
+  ];
 
-	if (staticPageKind) {
-		staticPageData = {
-			kind: staticPageKind,
-			displayTitle: staticPageKind === "contact"
-				? `${page.data.title} Vinh Quang Auto`
-				: page.data.title,
-			heroSummary: staticPageKind === "contact"
-				? "Thông tin liên hệ, đường đến xưởng và kênh tư vấn dịch vụ."
-				: "Bước đầu tiên để được xưởng tiếp nhận nhu cầu kiểm tra, bảo dưỡng và sửa chữa ô tô.",
-			heroImage: staticPageKind === "contact" ? companyImage : workshopImage,
-			facilityImage: companyImage,
-			companyName,
-			contact: {
-				address,
-				mainPhone: toPhone(appointmentPhone ?? contactPhones.find((phone) => /^09/.test(phone))),
-				landlines: landlines.map((phone) => toPhone(phone)).filter((phone): phone is ContactPhone => Boolean(phone)),
-				email,
-				rescuePhones,
-			},
-			mapHref,
-			mapEmbedHref,
-			appointmentHref,
-			brands: firstColumnLabels(brandEntry?.data.content).slice(0, 24),
-			serviceOptions,
-			contactTopics,
-		};
-	}
+  if (staticPageKind) {
+    staticPageData = {
+      kind: staticPageKind,
+      displayTitle:
+        staticPageKind === "contact"
+          ? `${page.data.title} Vinh Quang Auto`
+          : page.data.title,
+      heroSummary:
+        staticPageKind === "contact"
+          ? "Thông tin liên hệ, đường đến xưởng và kênh tư vấn dịch vụ."
+          : "Bước đầu tiên để được xưởng tiếp nhận nhu cầu kiểm tra, bảo dưỡng và sửa chữa ô tô.",
+      heroImage: staticPageKind === "contact" ? companyImage : workshopImage,
+      facilityImage: companyImage,
+      companyName,
+      contact: {
+        address,
+        mainPhone: toPhone(
+          appointmentPhone ?? contactPhones.find((phone) => /^09/.test(phone)),
+        ),
+        landlines: landlines
+          .map((phone) => toPhone(phone))
+          .filter((phone): phone is ContactPhone => Boolean(phone)),
+        email,
+        rescuePhones,
+      },
+      mapHref,
+      mapEmbedHref,
+      appointmentHref,
+      brands: firstColumnLabels(brandEntry?.data.content).slice(0, 24),
+      serviceOptions,
+      contactTopics,
+    };
+  }
 
-	if (isAboutPage && aboutEntry) {
-		const structuredAbout = aboutEntry.data as typeof aboutEntry.data & {
-			facility_total_area_m2?: number | null;
-			facility_workshop_area_m2?: number | null;
-			facility_area_source?: string | null;
-		};
-		const aboutBlocks = (aboutEntry.data.content ?? []).map((block) => ({
-			block,
-			type: typeof record(block)?._type === "string" ? record(block)?._type as string : "",
-			text: nestedText(block).replace(/\s+/g, " ").trim(),
-			image: contentImage(block),
-		}));
-		const aboutParagraphs = aboutBlocks.filter((item) => item.type === "block" && item.text);
-		const storyLead = aboutParagraphs.find((item) => /1973/.test(item.text))?.text ?? aboutEntry.data.excerpt ?? "";
-		const storyBody = aboutParagraphs.find((item) => /hơn\s+50\s+năm/i.test(item.text))?.text
-			?? aboutParagraphs.find((item) => /nhiều năm qua/i.test(item.text))?.text
-			?? "";
-		const missionQuote = [...storyLead.matchAll(/["“]([^"”]+)["”]/g)].at(-1)?.[1];
-		const staffFact = aboutParagraphs.find((item) => /tổng số cán bộ/i.test(item.text))?.text;
-		const facilityFact = structuredAbout.facility_total_area_m2 && structuredAbout.facility_workshop_area_m2
-			? `Theo ${structuredAbout.facility_area_source?.trim() || "hồ sơ doanh nghiệp đã duyệt"}, diện tích tổng thể là ${structuredAbout.facility_total_area_m2.toLocaleString("vi-VN")} m², trong đó diện tích xưởng dịch vụ là ${structuredAbout.facility_workshop_area_m2.toLocaleString("vi-VN")} m².`
-			: aboutParagraphs.find((item) => /diện tích tổng thể/i.test(item.text))?.text;
+  if (isAboutPage && aboutEntry) {
+    const structuredAbout = aboutEntry.data as typeof aboutEntry.data & {
+      facility_total_area_m2?: number | null;
+      facility_workshop_area_m2?: number | null;
+      facility_area_source?: string | null;
+    };
+    const aboutBlocks = (aboutEntry.data.content ?? []).map((block) => ({
+      block,
+      type:
+        typeof record(block)?._type === "string"
+          ? (record(block)?._type as string)
+          : "",
+      text: nestedText(block).replace(/\s+/g, " ").trim(),
+      image: contentImage(block),
+    }));
+    const aboutParagraphs = aboutBlocks.filter(
+      (item) => item.type === "block" && item.text,
+    );
+    const storyLead =
+      aboutParagraphs.find((item) => /1973/.test(item.text))?.text ??
+      aboutEntry.data.excerpt ??
+      "";
+    const storyBody =
+      aboutParagraphs.find((item) => /hơn\s+50\s+năm/i.test(item.text))?.text ??
+      aboutParagraphs.find((item) => /nhiều năm qua/i.test(item.text))?.text ??
+      "";
+    const missionQuote = [...storyLead.matchAll(/["“]([^"”]+)["”]/g)].at(
+      -1,
+    )?.[1];
+    const staffFact = aboutParagraphs.find((item) =>
+      /tổng số cán bộ/i.test(item.text),
+    )?.text;
+    const facilityFact =
+      structuredAbout.facility_total_area_m2 &&
+      structuredAbout.facility_workshop_area_m2
+        ? `Theo ${structuredAbout.facility_area_source?.trim() || "hồ sơ doanh nghiệp đã duyệt"}, diện tích tổng thể là ${structuredAbout.facility_total_area_m2.toLocaleString("vi-VN")} m², trong đó diện tích xưởng dịch vụ là ${structuredAbout.facility_workshop_area_m2.toLocaleString("vi-VN")} m².`
+        : aboutParagraphs.find((item) => /diện tích tổng thể/i.test(item.text))
+            ?.text;
 
-		const timeline: AboutTimelineItem[] = [];
-		const foundingText = storyLead.match(/[^.]*1973[^.]*\.?/i)?.[0]?.trim();
-		if (foundingText) timeline.push({ year: "1973", text: foundingText });
-		for (const item of aboutParagraphs) {
-			const year = item.text.match(/(?:Năm\s+)?(19\d{2}|20\d{2})/i)?.[1];
-			if (!year || timeline.some((event) => event.year === year) || Number(year) > 2008) continue;
-			timeline.push({
-				year,
-				text: item.text.replace(new RegExp(`^Năm\\s+${year}[,:]?\\s*`, "i"), ""),
-			});
-		}
-		timeline.sort((a, b) => Number(a.year) - Number(b.year));
+    const timeline: AboutTimelineItem[] = [];
+    const foundingText = storyLead.match(/[^.]*1973[^.]*\.?/i)?.[0]?.trim();
+    if (foundingText) timeline.push({ year: "1973", text: foundingText });
+    for (const item of aboutParagraphs) {
+      const year = item.text.match(/(?:Năm\s+)?(19\d{2}|20\d{2})/i)?.[1];
+      if (
+        !year ||
+        timeline.some((event) => event.year === year) ||
+        Number(year) > 2008
+      )
+        continue;
+      timeline.push({
+        year,
+        text: item.text.replace(
+          new RegExp(`^Năm\\s+${year}[,:]?\\s*`, "i"),
+          "",
+        ),
+      });
+    }
+    timeline.sort((a, b) => Number(a.year) - Number(b.year));
 
-		const serviceBlocks = (serviceEntry?.data.content ?? []).map((block) => ({
-			text: nestedText(block).replace(/\s+/g, " ").trim(),
-			image: contentImage(block),
-			style: typeof record(block)?.style === "string" ? record(block)?.style : undefined,
-		}));
-		const equipmentIntroIndex = serviceBlocks.findIndex((item) => /trang thiết bị dụng cụ chuyên dùng/i.test(item.text));
-		const equipmentSource = equipmentIntroIndex >= 0 ? serviceBlocks.slice(equipmentIntroIndex + 1) : serviceBlocks;
-		const equipmentTitlePattern = /(?:thiết bị|máy).*(?:MUT\s*III|Autel\s*906BT|đèn pha|lực phanh|khí xả)/i;
-		const equipmentTitles = equipmentSource
-			.map((item, index) => ({ item, index }))
-			.filter(({ item }) => item.style === "h3" && equipmentTitlePattern.test(item.text));
-		const equipmentSpecs = [
-			/MUT\s*III/i,
-			/Autel\s*906BT/i,
-			/lực phanh/i,
-		];
-		const equipment = equipmentSpecs.flatMap((titlePattern) => {
-			const titleRecordIndex = equipmentTitles.findIndex(({ item }) => titlePattern.test(item.text));
-			const titleRecord = titleRecordIndex >= 0 ? equipmentTitles[titleRecordIndex] : undefined;
-			const nextTitleIndex = titleRecordIndex >= 0
-				? equipmentTitles[titleRecordIndex + 1]?.index ?? equipmentSource.length
-				: equipmentSource.length;
-			const detailBlocks = titleRecord
-				? equipmentSource.slice(titleRecord.index + 1, nextTitleIndex)
-				: [];
-			const image = detailBlocks.find((item) => item.image)?.image;
-			const description = detailBlocks.find((item) => !item.image && item.text)?.text;
-			const title = titleRecord?.item.text.replace(/\s*:\s*$/, "");
-			return image && title ? [{
-				title,
-				description,
-				image,
-				imageUrl: mediaUrl(image),
-			}] : [];
-		});
+    const serviceBlocks = (serviceEntry?.data.content ?? []).map((block) => ({
+      text: nestedText(block).replace(/\s+/g, " ").trim(),
+      image: contentImage(block),
+      style:
+        typeof record(block)?.style === "string"
+          ? record(block)?.style
+          : undefined,
+    }));
+    const equipmentIntroIndex = serviceBlocks.findIndex((item) =>
+      /trang thiết bị dụng cụ chuyên dùng/i.test(item.text),
+    );
+    const equipmentSource =
+      equipmentIntroIndex >= 0
+        ? serviceBlocks.slice(equipmentIntroIndex + 1)
+        : serviceBlocks;
+    const equipmentTitlePattern =
+      /(?:thiết bị|máy).*(?:MUT\s*III|Autel\s*906BT|đèn pha|lực phanh|khí xả)/i;
+    const equipmentTitles = equipmentSource
+      .map((item, index) => ({ item, index }))
+      .filter(
+        ({ item }) =>
+          item.style === "h3" && equipmentTitlePattern.test(item.text),
+      );
+    const equipmentSpecs = [/MUT\s*III/i, /Autel\s*906BT/i, /lực phanh/i];
+    const equipment = equipmentSpecs.flatMap((titlePattern) => {
+      const titleRecordIndex = equipmentTitles.findIndex(({ item }) =>
+        titlePattern.test(item.text),
+      );
+      const titleRecord =
+        titleRecordIndex >= 0 ? equipmentTitles[titleRecordIndex] : undefined;
+      const nextTitleIndex =
+        titleRecordIndex >= 0
+          ? (equipmentTitles[titleRecordIndex + 1]?.index ??
+            equipmentSource.length)
+          : equipmentSource.length;
+      const detailBlocks = titleRecord
+        ? equipmentSource.slice(titleRecord.index + 1, nextTitleIndex)
+        : [];
+      const image = detailBlocks.find((item) => item.image)?.image;
+      const description = detailBlocks.find(
+        (item) => !item.image && item.text,
+      )?.text;
+      const title = titleRecord?.item.text.replace(/\s*:\s*$/, "");
+      return image && title
+        ? [
+            {
+              title,
+              description,
+              image,
+              imageUrl: mediaUrl(image),
+            },
+          ]
+        : [];
+    });
 
-		const certificates = aboutBlocks.flatMap((item, index) => {
-			if (!item.image || /1ANH-CONG-TY|AB7I8818/i.test(mediaUrl(item.image))) return [];
-			const description = aboutBlocks[index - 1]?.text ?? "";
-			const year = description.match(/(19\d{2}|20\d{2})/)?.[1];
-			if (!year || !/giấy chứng nhận/i.test(description)) return [];
-			return [{
-				title: `Chứng nhận ${year}`,
-				description,
-				image: item.image,
-				imageUrl: mediaUrl(item.image),
-				label: `TƯ LIỆU ${year}`,
-			}];
-		});
+    const certificates = aboutBlocks.flatMap((item, index) => {
+      if (!item.image || /1ANH-CONG-TY|AB7I8818/i.test(mediaUrl(item.image)))
+        return [];
+      const description = aboutBlocks[index - 1]?.text ?? "";
+      const year = description.match(/(19\d{2}|20\d{2})/)?.[1];
+      if (!year || !/giấy chứng nhận/i.test(description)) return [];
+      return [
+        {
+          title: `Chứng nhận ${year}`,
+          description,
+          image: item.image,
+          imageUrl: mediaUrl(item.image),
+          label: `TƯ LIỆU ${year}`,
+        },
+      ];
+    });
 
-		aboutPageData = {
-			displayTitle: "Về Vinh Quang Auto",
-			heroImage: companyImage,
-			companyImage,
-			companyName: aboutParagraphs[0]?.text || companyName,
-			storyLead,
-			storyBody,
-			missionQuote,
-			facilityFact,
-			timeline,
-			equipment,
-			staffFact,
-			certificates,
-			serviceHref: serviceEntry ? entryHref("pages", serviceEntry, locale) : undefined,
-			appointmentHref,
-			appointmentTitle: appointmentEntry?.data.title,
-			appointmentSummary: appointmentEntry?.data.excerpt,
-		};
-	}
+    aboutPageData = {
+      displayTitle: "Về Vinh Quang Auto",
+      heroImage: companyImage,
+      companyImage,
+      companyName: aboutParagraphs[0]?.text || companyName,
+      storyLead,
+      storyBody,
+      missionQuote,
+      facilityFact,
+      timeline,
+      equipment,
+      staffFact,
+      certificates,
+      serviceHref: serviceEntry
+        ? entryHref("pages", serviceEntry, locale)
+        : undefined,
+      appointmentHref,
+      appointmentTitle: appointmentEntry?.data.title,
+      appointmentSummary: appointmentEntry?.data.excerpt,
+    };
+  }
 }
 
 if (isPartsPage) {
-	const [appointmentResult, initialProductListing] = await Promise.all([
-		getEmDashEntry("pages", "dat-lich-bao-duong-sua-chua", { locale }),
-		loadListing("products", {
-			locale,
-			status: "published",
-			orderBy: { created_at: "asc" },
-			limit: 100,
-		}),
-	]);
+  const [appointmentResult, initialProductListing] = await Promise.all([
+    getEmDashEntry("pages", "dat-lich-bao-duong-sua-chua", { locale }),
+    loadListing("products", {
+      locale,
+      status: "published",
+      orderBy: { created_at: "asc" },
+      limit: 100,
+    }),
+  ]);
 
-	if (Astro.cache?.enabled) {
-		Astro.cache.set(appointmentResult.cacheHint);
-		Astro.cache.set(initialProductListing.cacheHint);
-	}
+  if (Astro.cache?.enabled) {
+    Astro.cache.set(appointmentResult.cacheHint);
+    Astro.cache.set(initialProductListing.cacheHint);
+  }
 
-	const productEntries = [...initialProductListing.entries];
-	let productError = initialProductListing.error;
-	let nextCursor = initialProductListing.nextCursor;
-	const seenCursors = new Set<string>();
+  const productEntries = [...initialProductListing.entries];
+  let productError = initialProductListing.error;
+  let nextCursor = initialProductListing.nextCursor;
+  const seenCursors = new Set<string>();
 
-	while (!productError && nextCursor) {
-		if (seenCursors.has(nextCursor)) {
-			productError = new Error("Product pagination returned a repeated cursor");
-			break;
-		}
-		seenCursors.add(nextCursor);
+  while (!productError && nextCursor) {
+    if (seenCursors.has(nextCursor)) {
+      productError = new Error("Product pagination returned a repeated cursor");
+      break;
+    }
+    seenCursors.add(nextCursor);
 
-		const productListing = await loadListing("products", {
-			locale,
-			status: "published",
-			orderBy: { created_at: "asc" },
-			limit: 100,
-			cursor: nextCursor,
-		});
-		if (Astro.cache?.enabled) Astro.cache.set(productListing.cacheHint);
-		productEntries.push(...productListing.entries);
-		productError = productListing.error;
-		nextCursor = productListing.nextCursor;
-	}
+    const productListing = await loadListing("products", {
+      locale,
+      status: "published",
+      orderBy: { created_at: "asc" },
+      limit: 100,
+      cursor: nextCursor,
+    });
+    if (Astro.cache?.enabled) Astro.cache.set(productListing.cacheHint);
+    productEntries.push(...productListing.entries);
+    productError = productListing.error;
+    nextCursor = productListing.nextCursor;
+  }
 
-	if (productError) {
-		console.error(`[page:${locale}:${slug}] Failed to load products for the parts catalog`, productError);
-		return new Response("Unable to load parts catalog", { status: 500 });
-	}
-	if (appointmentResult.error) {
-		console.warn(`[page:${locale}:${slug}] Optional appointment page is unavailable`, appointmentResult.error);
-	}
+  if (productError) {
+    console.error(
+      `[page:${locale}:${slug}] Failed to load products for the parts catalog`,
+      productError,
+    );
+    return new Response("Unable to load parts catalog", { status: 500 });
+  }
+  if (appointmentResult.error) {
+    console.warn(
+      `[page:${locale}:${slug}] Optional appointment page is unavailable`,
+      appointmentResult.error,
+    );
+  }
 
-	const parts = productEntries.map((product) => ({
-		title: product.data.title,
-		href: entryHref("products", product, locale),
-		excerpt: product.data.excerpt,
-		featuredImage: product.data.featured_image,
-		searchText: `${product.data.title} ${product.data.excerpt ?? ""}`,
-	}));
-	const appointmentEntry = appointmentResult.fallbackLocale ? null : appointmentResult.entry;
+  const parts = productEntries.map((product) => ({
+    title: product.data.title,
+    href: entryHref("products", product, locale),
+    excerpt: product.data.excerpt,
+    featuredImage: product.data.featured_image,
+    searchText: `${product.data.title} ${product.data.excerpt ?? ""}`,
+  }));
+  const appointmentEntry = appointmentResult.fallbackLocale
+    ? null
+    : appointmentResult.entry;
 
-	partsPageData = {
-		displayTitle: "Phụ tùng ô tô",
-		summary: page.data.excerpt,
-		heroImage: parts[0]?.featuredImage ?? page.data.featured_image,
-		parts,
-		appointment: appointmentEntry ? {
-			title: appointmentEntry.data.title,
-			excerpt: appointmentEntry.data.excerpt,
-			href: entryHref("pages", appointmentEntry, locale),
-		} : null,
-	};
+  partsPageData = {
+    displayTitle: "Phụ tùng ô tô",
+    summary: page.data.excerpt,
+    heroImage: parts[0]?.featuredImage ?? page.data.featured_image,
+    parts,
+    appointment: appointmentEntry
+      ? {
+          title: appointmentEntry.data.title,
+          excerpt: appointmentEntry.data.excerpt,
+          href: entryHref("pages", appointmentEntry, locale),
+        }
+      : null,
+  };
 }
 ---
 
 <Base
-	title={servicePageData?.title ?? seo.title}
-	pageTitle={servicePageData?.title ?? seo.ogTitle}
-	description={seo.description}
-	image={seo.ogImage}
-	canonical={seo.canonical}
-	robots={seo.robots}
-	content={{ collection: "pages", id: page.data.id, slug: page.id }}
+  title={servicePageData?.title ?? seo.title}
+  pageTitle={servicePageData?.title ?? seo.ogTitle}
+  description={seo.description}
+  image={seo.ogImage}
+  canonical={seo.canonical}
+  robots={seo.robots}
+  content={{ collection: "pages", id: page.data.id, slug: page.id }}
 >
-	{servicePageData ? (
-		<VinhQuangServicePage
-			{...servicePageData}
-			{breadcrumbs}
-			breadcrumbLabel={messages.pages.breadcrumbs}
-		/>
-	) : aboutPageData ? (
-		<VinhQuangAboutPage
-			{...aboutPageData}
-			excerpt={page.data.excerpt}
-			titleEdit={page.edit.title}
-			summaryEdit={page.edit.excerpt}
-			contentEdit={page.edit.content}
-			{breadcrumbs}
-			breadcrumbLabel={messages.pages.breadcrumbs}
-		/>
-	) : staticPageData ? (
-		<VinhQuangStaticPage
-			{...staticPageData}
-			excerpt={page.data.excerpt}
-			titleEdit={page.edit.title}
-			summaryEdit={page.edit.excerpt}
-			contentEdit={page.edit.content}
-			{breadcrumbs}
-			breadcrumbLabel={messages.pages.breadcrumbs}
-		/>
-	) : partsPageData ? (
-		<VinhQuangPartsPage
-			{...partsPageData}
-			titleEdit={page.edit.title}
-			summaryEdit={page.edit.excerpt}
-			breadcrumbs={[
-				{ label: messages.shell.home, href: homeHref(locale) },
-				{ label: partsPageData.displayTitle, href: pageHref },
-			]}
-			breadcrumbLabel={messages.pages.breadcrumbs}
-			viewDetailsLabel={messages.posts.readMore}
-			bookInspectionLabel={messages.posts.bookInspection}
-		/>
-	) : (
-		<PageDetail
-			title={page.data.title}
-			excerpt={page.data.excerpt}
-			titleEdit={page.edit.title}
-			summaryEdit={page.edit.excerpt}
-			featuredImage={page.data.featured_image}
-			featuredImageEdit={page.edit.featured_image}
-			content={page.data.content ?? []}
-			contentEdit={page.edit.content}
-			layout={page.data.layout ?? []}
-			{variant}
-			isWarranty={slug === "bao-hanh-sua-chua"}
-			{formKind}
-			{breadcrumbs}
-			labels={messages.pages}
-		/>
-	)}
+  {
+    servicePageData ? (
+      <VinhQuangServicePage
+        {...servicePageData}
+        {breadcrumbs}
+        breadcrumbLabel={messages.pages.breadcrumbs}
+      />
+    ) : aboutPageData ? (
+      <VinhQuangAboutPage
+        {...aboutPageData}
+        excerpt={page.data.excerpt}
+        titleEdit={page.edit.title}
+        summaryEdit={page.edit.excerpt}
+        contentEdit={page.edit.content}
+        {breadcrumbs}
+        breadcrumbLabel={messages.pages.breadcrumbs}
+      />
+    ) : staticPageData ? (
+      <VinhQuangStaticPage
+        {...staticPageData}
+        excerpt={page.data.excerpt}
+        titleEdit={page.edit.title}
+        summaryEdit={page.edit.excerpt}
+        contentEdit={page.edit.content}
+        {breadcrumbs}
+        breadcrumbLabel={messages.pages.breadcrumbs}
+      />
+    ) : partsPageData ? (
+      <VinhQuangPartsPage
+        {...partsPageData}
+        titleEdit={page.edit.title}
+        summaryEdit={page.edit.excerpt}
+        breadcrumbs={[
+          { label: messages.shell.home, href: homeHref(locale) },
+          { label: partsPageData.displayTitle, href: pageHref },
+        ]}
+        breadcrumbLabel={messages.pages.breadcrumbs}
+        viewDetailsLabel={messages.posts.readMore}
+        bookInspectionLabel={messages.posts.bookInspection}
+      />
+    ) : (
+      <PageDetail
+        title={page.data.title}
+        excerpt={page.data.excerpt}
+        titleEdit={page.edit.title}
+        summaryEdit={page.edit.excerpt}
+        featuredImage={page.data.featured_image}
+        featuredImageEdit={page.edit.featured_image}
+        content={page.data.content ?? []}
+        contentEdit={page.edit.content}
+        layout={page.data.layout ?? []}
+        {variant}
+        isWarranty={slug === "bao-hanh-sua-chua"}
+        {formKind}
+        {breadcrumbs}
+        labels={messages.pages}
+      />
+    )
+  }
 </Base>

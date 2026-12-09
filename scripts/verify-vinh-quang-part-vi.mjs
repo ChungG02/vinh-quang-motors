@@ -1,0 +1,86 @@
+/** PAT VI: local API integration test with an in-memory SQLite/D1 adapter; no network or production writes. */
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { readFile, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const root = fileURLToPath(new URL('../', import.meta.url));
+const db = new DatabaseSync(':memory:');
+const migration = await readFile(resolve(root, 'migrations/vinh-quang/part-vi-customer-requests.sql'), 'utf8');
+db.exec('CREATE TABLE emdash_test_preserved (value TEXT); INSERT INTO emdash_test_preserved VALUES (\'unchanged\');');
+db.exec(migration); db.exec(migration);
+assert.equal(db.prepare('SELECT value FROM emdash_test_preserved').get().value, 'unchanged');
+const check = (name, condition) => { assert.ok(condition, name); console.log(`PASS ${name}`); };
+check('migration additive and idempotent; default disabled', db.prepare('SELECT enabled FROM vq_customer_form_policy').get().enabled === 0);
+let failWrite = false;
+const adapter = { prepare(sql) { const bound = (...args) => ({ async first() { return db.prepare(sql).get(...args) ?? null; }, async run() { if (failWrite) throw new Error('fixture storage failure'); const result = db.prepare(sql).run(...args); return { success: true, meta: { changes: Number(result.changes) } }; } }); return { ...bound(), bind: bound }; } };
+const config = await import(pathToFileURL(resolve(root, 'src/site/config/customer-requests.ts')).href);
+const today = config.vietnamToday();
+function addDays(date, days) { return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400_000).toISOString().slice(0, 10); }
+let sunday = today; while (new Date(`${sunday}T00:00:00Z`).getUTCDay() !== 0) sunday = addDays(sunday, 1);
+const holiday = addDays(sunday, 1), workday = addDays(sunday, 2), validThrough = addDays(today, 45);
+const temp = await mkdtemp(join(tmpdir(), 'vq-part-vi-'));
+const target = join(temp, 'endpoint.mts');
+const original = await readFile(resolve(root, 'src/pages/api/vinh-quang/requests.ts'), 'utf8');
+// Inject SQLite only in this temporary copy of the actual endpoint, never in source/production.
+const adapted = original.replace('import { env } from "cloudflare:workers";', 'const env = globalThis.__vqFixtureEnv;').replace('"@site/config/customer-requests"', JSON.stringify(pathToFileURL(resolve(root, 'src/site/config/customer-requests.ts')).href));
+assert.notEqual(adapted, original);
+globalThis.__vqFixtureEnv = { DB: adapter, VQ_FORM_HMAC_KEY: 'test-fixture-key-not-for-deployment-1234567890' };
+await writeFile(target, adapted);
+const origin = 'https://isolated-test.invalid';
+let seq = 0;
+const form = (kind = 'contact', overrides = {}) => ({ kind, name: 'PAT TEST', phone: '0900000000', email: 'test@example.invalid', vehicle: 'Xe kiểm thử', date: workday, message: `Fixture ${++seq}`, consent: 'yes', website: '', requestKey: crypto.randomUUID(), ...overrides });
+try {
+  const { POST, GET, ALL } = await import(pathToFileURL(target).href);
+  async function send(data, options = {}) {
+    const request = new Request(`${origin}/api/vinh-quang/requests`, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': options.ip || `192.0.2.${(seq % 200) + 1}`, ...options.headers }, body: options.raw ?? JSON.stringify(data) });
+    const response = await POST({ request, url: new URL(request.url) });
+    return { status: response.status, body: await response.json(), headers: response.headers };
+  }
+  const count = () => db.prepare('SELECT COUNT(*) AS n FROM vq_customer_requests').get().n;
+  check('disabled forms fail closed', (await send(form())).status === 503 && count() === 0);
+  db.prepare('UPDATE vq_customer_form_policy SET enabled=1, calendar_valid_through=?, closed_dates_json=? WHERE id=1').run(validThrough, JSON.stringify([holiday]));
+  check('policy endpoint exposes dates, not customer records', (await (await GET({})).json()).enabled === true);
+  check('wrong method rejected', (await ALL({})).status === 405);
+  check('cross-origin rejected', (await send(form(), { headers: { Origin: 'https://other.invalid' } })).status === 403);
+  check('non-JSON rejected', (await send(form(), { headers: { 'Content-Type': 'text/plain' } })).status === 415);
+  check('malformed JSON rejected', (await send({}, { raw: '{' })).status === 400);
+  check('oversized body rejected', (await send({}, { raw: 'x'.repeat(17000) })).status === 400);
+  check('required field rejected', (await send(form('contact', { name: '' }))).status === 400);
+  check('invalid phone rejected', (await send(form('contact', { phone: '123' }))).status === 400);
+  check('invalid email rejected', (await send(form('contact', { email: 'wrong' }))).status === 400);
+  check('consent required', (await send(form('contact', { consent: false }))).status === 400);
+  check('honeypot rejected', (await send(form('contact', { website: 'spam' }))).status === 400);
+  check('appointment rejects past date', (await send(form('appointment', { date: addDays(today, -1) }))).status === 400);
+  check('appointment rejects invalid calendar date', (await send(form('appointment', { date: '2026-02-30' }))).status === 400);
+  check('appointment rejects Sunday', (await send(form('appointment', { date: sunday }))).status === 400);
+  check('appointment rejects configured holiday', (await send(form('appointment', { date: holiday }))).status === 400);
+  check('appointment rejects unapproved calendar range', (await send(form('appointment', { date: addDays(validThrough, 1) }))).status === 400);
+  check('question rejects missing vehicle', (await send(form('question', { vehicle: '' }))).status === 400);
+  check('no invalid submission stored', count() === 0);
+  const appointment = form('appointment'); const a = await send(appointment);
+  check('FUNC-001 appointment persisted, HTTP 201, real receipt', a.status === 201 && !!a.body.receipt && count() === 1);
+  const retry = await send(appointment);
+  check('idempotent retry preserves original receipt', retry.status === 200 && retry.body.receipt === a.body.receipt && count() === 1);
+  check('changed content with old request key rejected', (await send({ ...appointment, message: 'different' })).status === 409 && count() === 1);
+  check('duplicate payload with different key suppressed', (await send({ ...appointment, requestKey: crypto.randomUUID() })).status === 429 && count() === 1);
+  const contact = await send(form('contact')); const question = await send(form('question'));
+  check('FUNC-002 contact persisted', contact.status === 201 && !!contact.body.receipt);
+  check('FUNC-003 question stored privately, pending review', question.status === 201 && db.prepare('SELECT status FROM vq_customer_requests WHERE id=?').get(question.body.receipt).status === 'pending');
+  check('all 3 kinds present', db.prepare('SELECT COUNT(DISTINCT kind) AS n FROM vq_customer_requests').get().n === 3);
+  check('phone throttling enforced', (await send(form('contact'))).status === 429 && count() === 3);
+  const concurrent = form('question', { phone: '0900000001' });
+  const duplicates = await Promise.all([send(concurrent), send(concurrent)]);
+  check('concurrent duplicate has one persisted row and same receipt', duplicates.map(v => v.status).sort().join(',') === '200,201' && duplicates[0].body.receipt === duplicates[1].body.receipt && count() === 4);
+  const otherPhone = form('contact', { phone: '0900000002' }); failWrite = true;
+  check('storage failure returns 503, not false success', (await send(otherPhone)).status === 503 && count() === 4); failWrite = false;
+  const fixedIp = '192.0.2.250';
+  for (let i = 0; i < 8; i++) assert.equal((await send(form('contact', { phone: `09100000${String(i).padStart(2, '0')}` }), { ip: fixedIp })).status, 201);
+  check('IP throttling enforced', (await send(form('contact', { phone: '0910000099' }), { ip: fixedIp })).status === 429);
+  check('no raw IP saved; pending workflow', db.prepare('SELECT COUNT(*) AS n FROM vq_customer_requests WHERE length(ip_digest)=64 AND status=\'pending\'').get().n === count());
+  check('response does not expose personal data', !JSON.stringify(a.body).includes(appointment.phone) && !JSON.stringify(a.body).includes(appointment.name) && a.headers.get('cache-control') === 'no-store');
+  const route = await readFile(resolve(root, 'src/pages/pages/[slug].astro'), 'utf8');
+  check('FUNC-004 direct-access guard in source', route.includes('requestedSlug === "da-gui-cau-hoi-thanh-cong"') && route.includes('status: 303') && route.includes('"X-Robots-Tag": "noindex, nofollow"'));
+  console.log('PASS: local API/SQL integration only; NOT a Cloudflare staging/production or full Astro build result.');
+} finally { delete globalThis.__vqFixtureEnv; db.close(); await rm(temp, { recursive: true, force: true }); }

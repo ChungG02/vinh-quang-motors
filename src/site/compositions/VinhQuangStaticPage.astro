@@ -4,299 +4,982 @@ import type { MediaValue } from "emdash";
 import { Image } from "emdash/ui";
 import { Breadcrumbs, type BreadcrumbItemData } from "@components/navigation";
 import { Container } from "@structure";
+import { CUSTOMER_REQUEST_API } from "@site/config/customer-requests";
 
 type StaticPageKind = "contact" | "appointment";
 type ContactPhone = { label: string; href: string; name?: string };
 
 interface Props {
-	kind: StaticPageKind;
-	displayTitle: string;
-	excerpt?: string | null;
-	heroSummary: string;
-	heroImage?: MediaValue | string | null;
-	facilityImage?: MediaValue | string | null;
-	companyName: string;
-	contact: {
-		address?: string;
-		mainPhone?: ContactPhone;
-		landlines: ContactPhone[];
-		email?: string;
-		rescuePhones: ContactPhone[];
-	};
-	mapHref?: string;
-	mapEmbedHref?: string;
-	appointmentHref?: string;
-	brands?: readonly string[];
-	serviceOptions?: readonly string[];
-	contactTopics?: readonly string[];
-	titleEdit?: HTMLAttributes<"h1">;
-	summaryEdit?: HTMLAttributes<"p">;
-	contentEdit?: HTMLAttributes<"div">;
-	breadcrumbs?: readonly BreadcrumbItemData[];
-	breadcrumbLabel: string;
+  kind: StaticPageKind;
+  displayTitle: string;
+  excerpt?: string | null;
+  heroSummary: string;
+  heroImage?: MediaValue | string | null;
+  facilityImage?: MediaValue | string | null;
+  companyName: string;
+  contact: {
+    address?: string;
+    mainPhone?: ContactPhone;
+    landlines: ContactPhone[];
+    email?: string;
+    rescuePhones: ContactPhone[];
+  };
+  mapHref?: string;
+  mapEmbedHref?: string;
+  appointmentHref?: string;
+  brands?: readonly string[];
+  serviceOptions?: readonly string[];
+  contactTopics?: readonly string[];
+  titleEdit?: HTMLAttributes<"h1">;
+  summaryEdit?: HTMLAttributes<"p">;
+  contentEdit?: HTMLAttributes<"div">;
+  breadcrumbs?: readonly BreadcrumbItemData[];
+  breadcrumbLabel: string;
 }
 
 const {
-	kind,
-	displayTitle,
-	excerpt,
-	heroSummary,
-	heroImage,
-	facilityImage,
-	companyName,
-	contact,
-	mapHref,
-	mapEmbedHref,
-	appointmentHref,
-	brands = [],
-	serviceOptions = [],
-	contactTopics = [],
-	titleEdit = {},
-	summaryEdit = {},
-	contentEdit = {},
-	breadcrumbs = [],
-	breadcrumbLabel,
+  kind,
+  displayTitle,
+  excerpt,
+  heroSummary,
+  heroImage,
+  facilityImage,
+  companyName,
+  contact,
+  mapHref,
+  mapEmbedHref,
+  appointmentHref,
+  brands = [],
+  serviceOptions = [],
+  contactTopics = [],
+  titleEdit = {},
+  summaryEdit = {},
+  contentEdit = {},
+  breadcrumbs = [],
+  breadcrumbLabel,
 } = Astro.props;
 
 const isContact = kind === "contact";
 ---
 
 <article class:list={["vq-static-page", `vq-static-page--${kind}`]}>
-	<section class="static-hero">
-		<div class="static-hero__media">
-			{heroImage && <Image image={heroImage} />}
-		</div>
-		<Container width="wide" class="static-hero__inner">
-			<Breadcrumbs label={breadcrumbLabel} items={breadcrumbs} />
-			<h1 {...titleEdit}>{displayTitle}</h1>
-			<p>{heroSummary}</p>
-		</Container>
-	</section>
+  <section class="static-hero">
+    <div class="static-hero__media">
+      {heroImage && <Image image={heroImage} />}
+    </div>
+    <Container width="wide" class="static-hero__inner">
+      <Breadcrumbs label={breadcrumbLabel} items={breadcrumbs} />
+      <h1 {...titleEdit}>{displayTitle}</h1>
+      <p>{heroSummary}</p>
+    </Container>
+  </section>
 
-	{isContact ? (
-		<>
-			<section class="static-section contact-section">
-				<Container width="wide" class="contact-layout">
-					<div class="contact-copy">
-						<p class="eyebrow">{companyName}</p>
-						<h2>Chúng tôi ở đây để hỗ trợ bạn.</h2>
-						<p class="section-intro">Liên hệ trực tiếp để hỏi về dịch vụ, phụ tùng hoặc sắp xếp thời gian đưa xe tới xưởng.</p>
+  {
+    isContact ? (
+      <>
+        <section class="static-section contact-section">
+          <Container width="wide" class="contact-layout">
+            <div class="contact-copy">
+              <p class="eyebrow">{companyName}</p>
+              <h2>Chúng tôi ở đây để hỗ trợ bạn.</h2>
+              <p class="section-intro">
+                Liên hệ trực tiếp để hỏi về dịch vụ, phụ tùng hoặc sắp xếp thời
+                gian đưa xe tới xưởng.
+              </p>
 
-						<div class="contact-lines" {...contentEdit}>
-							{contact.address && (
-								<div class="contact-line">
-									<span class="contact-icon" aria-hidden="true">⌖</span>
-									<div><strong>Địa chỉ xưởng</strong><span>{contact.address}</span></div>
-								</div>
-							)}
-							{contact.mainPhone && (
-								<div class="contact-line">
-									<span class="contact-icon" aria-hidden="true">☎</span>
-									<div>
-										<strong>Liên hệ trực tiếp</strong>
-										<span class="contact-links">
-											<a href={contact.mainPhone.href}>{contact.mainPhone.label}</a>
-											{contact.landlines.map((phone) => <><b aria-hidden="true">·</b><a href={phone.href}>{phone.label}</a></>)}
-										</span>
-									</div>
-								</div>
-							)}
-							{contact.email && (
-								<div class="contact-line">
-									<span class="contact-icon" aria-hidden="true">✉</span>
-									<div><strong>Email liên hệ</strong><span><a href={`mailto:${contact.email}`}>{contact.email}</a></span></div>
-								</div>
-							)}
-							{contact.rescuePhones.map((rescuePhone, index) => (
-								<div class="contact-line">
-									<span class="contact-icon" aria-hidden="true">⚑</span>
-									<div><strong>{index === 0 ? "Cứu hộ giao thông" : "Hỗ trợ cứu hộ thứ hai"}</strong><span><a href={rescuePhone.href}>{rescuePhone.label}</a>{rescuePhone.name ? ` · ${rescuePhone.name}` : ""}</span></div>
-								</div>
-							))}
-						</div>
+              <div class="contact-lines" {...contentEdit}>
+                {contact.address && (
+                  <div class="contact-line">
+                    <span class="contact-icon" aria-hidden="true">
+                      ⌖
+                    </span>
+                    <div>
+                      <strong>Địa chỉ xưởng</strong>
+                      <span>{contact.address}</span>
+                    </div>
+                  </div>
+                )}
+                {contact.mainPhone && (
+                  <div class="contact-line">
+                    <span class="contact-icon" aria-hidden="true">
+                      ☎
+                    </span>
+                    <div>
+                      <strong>Liên hệ trực tiếp</strong>
+                      <span class="contact-links">
+                        <a href={contact.mainPhone.href}>
+                          {contact.mainPhone.label}
+                        </a>
+                        {contact.landlines.map((phone) => (
+                          <>
+                            <b aria-hidden="true">·</b>
+                            <a href={phone.href}>{phone.label}</a>
+                          </>
+                        ))}
+                      </span>
+                    </div>
+                  </div>
+                )}
+                {contact.email && (
+                  <div class="contact-line">
+                    <span class="contact-icon" aria-hidden="true">
+                      ✉
+                    </span>
+                    <div>
+                      <strong>Email liên hệ</strong>
+                      <span>
+                        <a href={`mailto:${contact.email}`}>{contact.email}</a>
+                      </span>
+                    </div>
+                  </div>
+                )}
+                {contact.rescuePhones.map((rescuePhone, index) => (
+                  <div class="contact-line">
+                    <span class="contact-icon" aria-hidden="true">
+                      ⚑
+                    </span>
+                    <div>
+                      <strong>
+                        {index === 0
+                          ? "Cứu hộ giao thông"
+                          : "Hỗ trợ cứu hộ thứ hai"}
+                      </strong>
+                      <span>
+                        <a href={rescuePhone.href}>{rescuePhone.label}</a>
+                        {rescuePhone.name ? ` · ${rescuePhone.name}` : ""}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
 
-						{excerpt && <p class="source-note" {...summaryEdit}>{excerpt}</p>}
-						<div class="contact-actions">
-							{mapHref && <a class="button button--dark" href={mapHref} target="_blank" rel="noopener">CHỈ ĐƯỜNG <span aria-hidden="true">↗</span></a>}
-							{appointmentHref && <a class="button button--outline" href={appointmentHref}>ĐẶT LỊCH <span aria-hidden="true">↗</span></a>}
-						</div>
-					</div>
+              {excerpt && (
+                <p class="source-note" {...summaryEdit}>
+                  {excerpt}
+                </p>
+              )}
+              <div class="contact-actions">
+                {mapHref && (
+                  <a
+                    class="button button--dark"
+                    href={mapHref}
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    CHỈ ĐƯỜNG <span aria-hidden="true">↗</span>
+                  </a>
+                )}
+                {appointmentHref && (
+                  <a class="button button--outline" href={appointmentHref}>
+                    ĐẶT LỊCH <span aria-hidden="true">↗</span>
+                  </a>
+                )}
+              </div>
+            </div>
 
-					<form class="form-panel" data-static-form data-form-kind="Liên hệ">
-						<div class="demo-note">FORM LIÊN HỆ — Chỉ kiểm tra thông tin trên trình duyệt, chưa gửi hoặc lưu dữ liệu cá nhân.</div>
-						<h2>Gửi lời nhắn</h2>
-						<div class="field-grid">
-							<div class="field"><label for="contact-name">Họ và tên *</label><input id="contact-name" name="name" type="text" placeholder="Tên của bạn" autocomplete="name" required /></div>
-							<div class="field"><label for="contact-phone">Điện thoại liên hệ *</label><input id="contact-phone" name="phone" type="tel" placeholder="09xx xxx xxx" autocomplete="tel" inputmode="tel" required /></div>
-							<div class="field"><label for="contact-email">Email</label><input id="contact-email" name="email" type="email" placeholder="email@example.com" autocomplete="email" /></div>
-							<div class="field"><label for="contact-topic">Chủ đề cần tư vấn</label><select id="contact-topic" name="topic"><option value="">Vui lòng chọn</option>{contactTopics.map((topic) => <option value={topic}>{topic}</option>)}<option value="Khác">Khác</option></select></div>
-							<div class="field field--wide"><label for="contact-message">Nội dung liên hệ *</label><textarea id="contact-message" name="message" placeholder="Vui lòng mô tả nhu cầu..." required></textarea></div>
-						</div>
-						<div class="form-actions"><button type="submit" class="button button--primary">XEM PHẢN HỒI FORM <span aria-hidden="true">↗</span></button></div>
-						<p class="form-status" role="status" aria-live="polite" hidden></p>
-					</form>
-				</Container>
-			</section>
+            <form
+              class="form-panel"
+              data-vq-form
+              data-form-kind="contact"
+              method="post"
+              action={CUSTOMER_REQUEST_API}
+            >
+              <div class="demo-note">
+                Thông tin gửi qua biểu mẫu chỉ được sử dụng để tiếp nhận và liên
+                hệ lại về yêu cầu của bạn.
+              </div>
+              <h2>Gửi lời nhắn</h2>
+              <div class="field-grid">
+                <div class="field">
+                  <>
+                    <label for="contact-name">Họ và tên *</label>
+                    <input
+                      id="contact-name"
+                      name="name"
+                      maxlength="100"
+                      type="text"
+                      placeholder="Tên của bạn"
+                      autocomplete="name"
+                      required
+                    />
+                  </>
+                </div>
+                <div class="field">
+                  <>
+                    <label for="contact-phone">Điện thoại liên hệ *</label>
+                    <input
+                      id="contact-phone"
+                      name="phone"
+                      maxlength="32"
+                      type="tel"
+                      placeholder="09xx xxx xxx"
+                      autocomplete="tel"
+                      inputmode="tel"
+                      required
+                    />
+                  </>
+                </div>
+                <div class="field">
+                  <>
+                    <label for="contact-email">Email</label>
+                    <input
+                      id="contact-email"
+                      name="email"
+                      maxlength="254"
+                      type="email"
+                      placeholder="email@example.com"
+                      autocomplete="email"
+                    />
+                  </>
+                </div>
+                <div class="field">
+                  <>
+                    <label for="contact-topic">Chủ đề cần tư vấn</label>
+                    <select id="contact-topic" name="topic">
+                      <option value="">Vui lòng chọn</option>
+                      {contactTopics.map((topic) => (
+                        <option value={topic}>{topic}</option>
+                      ))}
+                      <option value="Khác">Khác</option>
+                    </select>
+                  </>
+                </div>
+                <div class="field field--wide">
+                  <>
+                    <label for="contact-message">Nội dung liên hệ *</label>
+                    <textarea
+                      id="contact-message"
+                      name="message"
+                      maxlength="4000"
+                      placeholder="Vui lòng mô tả nhu cầu..."
+                      required
+                    />
+                  </>
+                </div>
+              </div>
+              <label class="form-consent">
+                <input type="checkbox" name="consent" value="yes" required />{" "}
+                Tôi đồng ý để Vinh Quang lưu thông tin và liên hệ lại về yêu cầu
+                này.
+              </label>
+              <input
+                name="website"
+                type="text"
+                hidden
+                tabindex="-1"
+                autocomplete="off"
+                aria-hidden="true"
+              />
+              <div class="form-actions">
+                <button type="submit" disabled class="button button--primary">
+                  GỬI LIÊN HỆ <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+              <p
+                class="form-status"
+                role="status"
+                aria-live="polite"
+                data-form-status
+                hidden
+              />
+            </form>
+          </Container>
+        </section>
 
-			<section class="static-section map-section">
-				<Container width="wide">
-					<p class="eyebrow">ĐỊA CHỈ</p>
-					<h2>Đường đến Vinh Quang.</h2>
-					{mapEmbedHref && <iframe class="map-frame" title="Bản đồ địa chỉ Vinh Quang Auto" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src={mapEmbedHref}></iframe>}
-					{mapHref && <p class="map-caption">Vị trí được tạo từ địa chỉ trong dữ liệu Vinh Quang. <a href={mapHref} target="_blank" rel="noopener">Mở Google Maps <span aria-hidden="true">↗</span></a></p>}
-				</Container>
-			</section>
-		</>
-	) : (
-		<section class="static-section appointment-section">
-			<Container width="wide" class="appointment-layout">
-				<form class="form-panel appointment-form" data-static-form data-form-kind="Đặt lịch">
-					<div class="demo-note">FORM ĐẶT LỊCH — Chỉ kiểm tra thông tin trên trình duyệt; chưa kết nối hệ thống tiếp nhận lịch.</div>
-					<h2>Gửi yêu cầu đặt lịch</h2>
-					{excerpt && <p class="form-intro" {...summaryEdit}>{excerpt}</p>}
-					<div class="field-grid">
-						<div class="field"><label for="appointment-name">Họ và tên *</label><input id="appointment-name" name="name" type="text" placeholder="Nguyễn Văn A" autocomplete="name" required /></div>
-						<div class="field"><label for="appointment-phone">Số điện thoại *</label><input id="appointment-phone" name="phone" type="tel" placeholder="09xx xxx xxx" autocomplete="tel" inputmode="tel" required /></div>
-						<div class="field"><label for="appointment-brand">Hãng xe</label><select id="appointment-brand" name="brand"><option value="">Vui lòng chọn</option>{brands.map((brand) => <option value={brand}>{brand}</option>)}<option value="Khác / chưa rõ">Khác / chưa rõ</option></select></div>
-						<div class="field"><label for="appointment-model">Dòng xe / đời xe</label><input id="appointment-model" name="model" type="text" placeholder="Ví dụ: Toyota Vios 2019" /></div>
-						<div class="field"><label for="appointment-service">Nhu cầu dịch vụ</label><select id="appointment-service" name="service"><option value="">Vui lòng chọn</option>{serviceOptions.map((service) => <option value={service}>{service}</option>)}<option value="Khác">Khác</option></select></div>
-						<div class="field"><label for="appointment-date">Ngày dự kiến đến xưởng *</label><input id="appointment-date" name="date" type="date" required /></div>
-						<div class="field field--wide"><label for="appointment-message">Mô tả tình trạng xe</label><textarea id="appointment-message" name="message" placeholder="Xe đang gặp vấn đề gì? Khi nào xuất hiện triệu chứng?"></textarea></div>
-					</div>
-					<div class="form-actions">
-						<button type="submit" class="button button--primary">XEM PHẢN HỒI FORM <span aria-hidden="true">↗</span></button>
-						<span class="form-hint">Không có lịch hẹn nào được xác nhận tự động trên trang này.</span>
-					</div>
-					<p class="form-status" role="status" aria-live="polite" hidden></p>
-				</form>
+        <section class="static-section map-section">
+          <Container width="wide">
+            <p class="eyebrow">ĐỊA CHỈ</p>
+            <h2>Đường đến Vinh Quang.</h2>
+            {mapEmbedHref && (
+              <iframe
+                class="map-frame"
+                title="Bản đồ địa chỉ Vinh Quang Auto"
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+                src={mapEmbedHref}
+              />
+            )}
+            {mapHref && (
+              <p class="map-caption">
+                Vị trí được tạo từ địa chỉ trong dữ liệu Vinh Quang.{" "}
+                <a href={mapHref} target="_blank" rel="noopener">
+                  Mở Google Maps <span aria-hidden="true">↗</span>
+                </a>
+              </p>
+            )}
+          </Container>
+        </section>
+      </>
+    ) : (
+      <section class="static-section appointment-section">
+        <Container width="wide" class="appointment-layout">
+          <form
+            class="form-panel appointment-form"
+            data-vq-form
+            data-form-kind="appointment"
+            method="post"
+            action={CUSTOMER_REQUEST_API}
+          >
+            <div class="demo-note">
+              Xưởng sẽ liên hệ để xác nhận lịch. Không đặt lịch vào Chủ Nhật và
+              ngày nghỉ đã công bố.
+            </div>
+            <h2>Gửi yêu cầu đặt lịch</h2>
+            {excerpt && (
+              <p class="form-intro" {...summaryEdit}>
+                {excerpt}
+              </p>
+            )}
+            <div class="field-grid">
+              <div class="field">
+                <>
+                  <label for="appointment-name">Họ và tên *</label>
+                  <input
+                    id="appointment-name"
+                    name="name"
+                    maxlength="100"
+                    type="text"
+                    placeholder="Nguyễn Văn A"
+                    autocomplete="name"
+                    required
+                  />
+                </>
+              </div>
+              <div class="field">
+                <>
+                  <label for="appointment-phone">Số điện thoại *</label>
+                  <input
+                    id="appointment-phone"
+                    name="phone"
+                    maxlength="32"
+                    type="tel"
+                    placeholder="09xx xxx xxx"
+                    autocomplete="tel"
+                    inputmode="tel"
+                    required
+                  />
+                </>
+              </div>
+              <div class="field">
+                <>
+                  <label for="appointment-brand">Hãng xe</label>
+                  <select id="appointment-brand" name="brand">
+                    <option value="">Vui lòng chọn</option>
+                    {brands.map((brand) => (
+                      <option value={brand}>{brand}</option>
+                    ))}
+                    <option value="Khác / chưa rõ">Khác / chưa rõ</option>
+                  </select>
+                </>
+              </div>
+              <div class="field">
+                <>
+                  <label for="appointment-model">Dòng xe / đời xe</label>
+                  <input
+                    id="appointment-model"
+                    name="model"
+                    maxlength="150"
+                    type="text"
+                    placeholder="Ví dụ: Toyota Vios 2019"
+                  />
+                </>
+              </div>
+              <div class="field">
+                <>
+                  <label for="appointment-service">Nhu cầu dịch vụ</label>
+                  <select id="appointment-service" name="service">
+                    <option value="">Vui lòng chọn</option>
+                    {serviceOptions.map((service) => (
+                      <option value={service}>{service}</option>
+                    ))}
+                    <option value="Khác">Khác</option>
+                  </select>
+                </>
+              </div>
+              <div class="field">
+                <>
+                  <label for="appointment-date">Ngày dự kiến đến xưởng *</label>
+                  <input
+                    id="appointment-date"
+                    name="date"
+                    type="date"
+                    required
+                  />
+                </>
+              </div>
+              <div class="field field--wide">
+                <>
+                  <label for="appointment-message">Mô tả tình trạng xe</label>
+                  <textarea
+                    id="appointment-message"
+                    name="message"
+                    maxlength="4000"
+                    placeholder="Xe đang gặp vấn đề gì? Khi nào xuất hiện triệu chứng?"
+                  />
+                </>
+              </div>
+            </div>
+            <label class="form-consent">
+              <input type="checkbox" name="consent" value="yes" required /> Tôi
+              đồng ý để Vinh Quang lưu thông tin và liên hệ lại về yêu cầu này.
+            </label>
+            <input
+              name="website"
+              type="text"
+              hidden
+              tabindex="-1"
+              autocomplete="off"
+              aria-hidden="true"
+            />
+            <div class="form-actions">
+              <button type="submit" disabled class="button button--primary">
+                GỬI YÊU CẦU ĐẶT LỊCH <span aria-hidden="true">↗</span>
+              </button>
+              <span class="form-hint">
+                Không có lịch hẹn nào được xác nhận tự động trên trang này.
+              </span>
+            </div>
+            <p
+              class="form-status"
+              role="status"
+              aria-live="polite"
+              data-form-status
+              hidden
+            />
+          </form>
 
-				<div class="workshop-copy">
-					<p class="eyebrow">THÔNG TIN XƯỞNG</p>
-					<h2>Sắp xếp lịch bảo dưỡng chủ động.</h2>
-					{contact.address && <p class="section-intro">Địa chỉ xưởng: {contact.address}</p>}
-					<div class="contact-lines" {...contentEdit}>
-						{contact.mainPhone && (
-							<div class="contact-line"><span class="contact-icon" aria-hidden="true">☎</span><div><strong>Liên hệ trực tiếp</strong><span><a href={contact.mainPhone.href}>{contact.mainPhone.label}</a></span></div></div>
-						)}
-						{contact.address && (
-							<div class="contact-line"><span class="contact-icon" aria-hidden="true">⌖</span><div><strong>Địa chỉ</strong><span>{contact.address}</span></div></div>
-						)}
-						{mapHref && (
-							<div class="contact-line"><span class="contact-icon" aria-hidden="true">↗</span><div><strong>Chỉ đường</strong><span><a href={mapHref} target="_blank" rel="noopener">Mở trên Google Maps</a></span></div></div>
-						)}
-					</div>
+          <div class="workshop-copy">
+            <p class="eyebrow">THÔNG TIN XƯỞNG</p>
+            <h2>Sắp xếp lịch bảo dưỡng chủ động.</h2>
+            {contact.address && (
+              <p class="section-intro">Địa chỉ xưởng: {contact.address}</p>
+            )}
+            <div class="contact-lines" {...contentEdit}>
+              {contact.mainPhone && (
+                <div class="contact-line">
+                  <span class="contact-icon" aria-hidden="true">
+                    ☎
+                  </span>
+                  <div>
+                    <strong>Liên hệ trực tiếp</strong>
+                    <span>
+                      <a href={contact.mainPhone.href}>
+                        {contact.mainPhone.label}
+                      </a>
+                    </span>
+                  </div>
+                </div>
+              )}
+              {contact.address && (
+                <div class="contact-line">
+                  <span class="contact-icon" aria-hidden="true">
+                    ⌖
+                  </span>
+                  <div>
+                    <strong>Địa chỉ</strong>
+                    <span>{contact.address}</span>
+                  </div>
+                </div>
+              )}
+              {mapHref && (
+                <div class="contact-line">
+                  <span class="contact-icon" aria-hidden="true">
+                    ↗
+                  </span>
+                  <div>
+                    <strong>Chỉ đường</strong>
+                    <span>
+                      <a href={mapHref} target="_blank" rel="noopener">
+                        Mở trên Google Maps
+                      </a>
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
 
-					{facilityImage && (
-						<>
-							<figure class="facility-photo">
-								<Image image={facilityImage} />
-								<figcaption>CƠ SỞ VINH QUANG</figcaption>
-							</figure>
-							{contact.mainPhone && <p class="facility-caption">Hotline hỗ trợ: <a href={contact.mainPhone.href}>{contact.mainPhone.label}</a>. Lịch hẹn được xác nhận sau khi xưởng liên hệ lại.</p>}
-						</>
-					)}
-				</div>
-			</Container>
-		</section>
-	)}
+            {facilityImage && (
+              <>
+                <figure class="facility-photo">
+                  <Image image={facilityImage} />
+                  <figcaption>CƠ SỞ VINH QUANG</figcaption>
+                </figure>
+                {contact.mainPhone && (
+                  <p class="facility-caption">
+                    Hotline hỗ trợ:{" "}
+                    <a href={contact.mainPhone.href}>
+                      {contact.mainPhone.label}
+                    </a>
+                    . Lịch hẹn được xác nhận sau khi xưởng liên hệ lại.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        </Container>
+      </section>
+    )
+  }
 </article>
 
 <script>
-	document.querySelectorAll<HTMLFormElement>("[data-static-form]").forEach((form) => {
-		const status = form.querySelector<HTMLElement>(".form-status");
-		const phone = form.querySelector<HTMLInputElement>('input[type="tel"]');
-		const date = form.querySelector<HTMLInputElement>('input[type="date"]');
-
-		if (date) {
-			const now = new Date();
-			date.min = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-		}
-
-		phone?.addEventListener("input", () => phone.setCustomValidity(""));
-		form.addEventListener("submit", (event) => {
-			event.preventDefault();
-			if (!form.reportValidity()) return;
-			if (phone && !/^(?:\+84|0)[0-9\s.\-]{8,14}$/.test(phone.value.trim())) {
-				phone.setCustomValidity("Vui lòng nhập số điện thoại hợp lệ.");
-				phone.reportValidity();
-				return;
-			}
-			if (!status) return;
-			status.hidden = false;
-			status.dataset.kind = "success";
-			status.textContent = `Thông tin ${form.dataset.formKind?.toLowerCase() ?? "biểu mẫu"} đã hợp lệ. Dữ liệu chưa được gửi hoặc lưu vì website hiện chưa có hệ thống tiếp nhận.`;
-			status.scrollIntoView({
-				block: "nearest",
-				behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-			});
-		});
-	});
+  import { initCustomerForms } from "./customer-form-client";
+  initCustomerForms();
+  document.addEventListener("astro:page-load", initCustomerForms);
 </script>
 
 <style>
-	.vq-static-page{max-width:100%;overflow:hidden}
-	.static-hero{position:relative;min-height:245px;overflow:hidden;color:#fff;background:var(--vq-coal)}
-	.static-hero::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,#111922 0%,#111922 48%,#111922e5 62%,#11192273 100%)}
-	.static-hero__media{position:absolute;inset:0 0 0 auto;width:45%;opacity:.72}
-	.static-hero__media :global(img){width:100%;height:100%;object-fit:cover;object-position:center;filter:saturate(.76) contrast(1.03)}
-	.static-hero__inner{position:relative;z-index:2;padding-block:47px}
-	.static-hero :global(.breadcrumbs){margin-bottom:12px;color:#aebcc7}
-	.static-hero :global(.breadcrumbs a:hover){color:#fff}
-	.static-hero h1{max-width:900px;margin:0 0 13px;font-size:clamp(2.2rem,4vw,3.45rem);font-weight:900;line-height:1.08}
-	.static-hero p{max-width:780px;margin:0;color:#d0d9df;font-size:.875rem;line-height:1.75}
-	.static-section{padding-block:47px 55px}
-	.contact-layout,.appointment-layout{min-width:0;display:grid;align-items:start;gap:42px}
-	.contact-layout>*,.appointment-layout>*{min-width:0}
-	.contact-layout{grid-template-columns:1.15fr .85fr}
-	.appointment-layout{grid-template-columns:1.16fr .84fr}
-	.contact-copy h2,.workshop-copy h2,.map-section h2{margin:10px 0 31px;font-size:clamp(2rem,3.25vw,2.82rem);font-weight:900;line-height:1.13}
-	.section-intro{margin:0;color:var(--vq-ink);font-size:.92rem;line-height:1.8}
-	.contact-lines{display:grid;gap:0;margin-top:25px}
-	.contact-line{display:flex;align-items:flex-start;gap:14px;padding:0 0 16px;margin-bottom:14px;border-bottom:1px solid var(--vq-line)}
-	.contact-icon{width:36px;height:50px;display:grid!important;place-items:center;flex:0 0 auto;margin:0!important;color:var(--vq-red)!important;background:#f4f5f5;font-size:1.15rem!important}
-	.contact-line>div{min-width:0}.contact-line strong{display:block;font-size:.75rem}
-	.contact-line span{display:block;margin-top:4px;color:var(--vq-muted);font-size:.75rem;line-height:1.65;overflow-wrap:anywhere}
-	.contact-line a{text-decoration:none}.contact-line a:hover{color:var(--vq-red)}
-	.contact-links{display:flex!important;align-items:center;flex-wrap:wrap;gap:0 .45rem}.contact-links b{font-weight:400}
-	.source-note{margin:25px 0;padding:20px 23px;color:#283640;background:#f9f4f3;border-left:4px solid var(--vq-red);font-size:.78rem;line-height:1.8}
-	.contact-actions{display:flex;flex-wrap:wrap;gap:3px;margin-top:25px}.contact-actions .button{min-height:46px;padding-inline:20px;font-size:.74rem;font-weight:800}.contact-actions .button--dark{color:#fff}
-	.form-panel{min-width:0;padding:36px;background:#fff;border:1px solid var(--vq-line)}
-	.form-panel h2{margin:0 0 23px;font-size:1.7rem;font-weight:900}
-	.form-intro{margin:-8px 0 23px;color:var(--vq-muted);font-size:.75rem;line-height:1.75}
-	.demo-note{margin-bottom:21px;padding:12px 16px;color:#65572b;background:#fff8e8;border:1px solid #f1e0af;font-size:.68rem;line-height:1.6}
-	.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:19px}
-	.field{display:flex;flex-direction:column;gap:7px;min-width:0}.field--wide{grid-column:1/-1}
-	.field label{color:#33414d;font-size:.68rem;font-weight:800}
-	.field :is(input,select,textarea){width:100%;min-height:46px;padding:12px 13px;color:var(--vq-ink);background:#fff;border:1px solid #dce1e3;border-radius:0;outline:none;font-size:.75rem}
-	.field textarea{min-height:136px;resize:vertical}
-	.field :is(input,select,textarea):focus{border-color:var(--vq-red);box-shadow:0 0 0 3px #d42e3010}
-	.form-actions{display:flex;align-items:center;flex-wrap:wrap;gap:18px;margin-top:22px}.form-actions button{min-height:46px;padding-inline:20px;color:#fff;border-radius:0;font-size:.74rem;font-weight:800;letter-spacing:.015em}
-	.form-hint{max-width:290px;color:var(--vq-muted);font-size:.68rem;line-height:1.6}
-	.form-status{min-height:44px;margin:13px 0 0;padding:13px 17px;color:#3b4851;background:#f1f3f3;font-size:.75rem;line-height:1.6}
-	.form-status[data-kind="success"]{color:#266537;background:#eff7f0}
-	.map-section,.appointment-section{background:var(--vq-soft)}
-	.appointment-section{padding-bottom:72px}
-	.map-section{padding-block:40px 50px}.map-section h2{margin-bottom:26px}
-	.map-frame{width:100%;height:350px;background:#e8e8e5;border:0}
-	.map-caption{margin:11px 0 0;color:#85919b;font-size:.68rem}.map-caption a{color:var(--vq-red);font-weight:700;text-decoration:none}
-	.workshop-copy .section-intro{margin-bottom:23px}
-	.workshop-copy .contact-lines{margin-top:0}
-	.facility-photo{position:relative;height:300px;margin:0;overflow:hidden;background:#283440}
-	.facility-photo :global(img){width:100%;height:100%;object-fit:cover}
-	.facility-photo figcaption{position:absolute;bottom:0;left:0;padding:16px 25px;color:var(--vq-ink);background:#fff;font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
-	.facility-caption{margin:15px 0 0;color:#85919b;font-size:.68rem;line-height:1.7}.facility-caption a{color:inherit;font-weight:700;text-decoration:none}
-	@media(max-width:56.25rem){
-		.static-hero__media{width:100%;opacity:.42}.static-hero::after{background:linear-gradient(90deg,#111922f2,#111922c2)}
-		.contact-layout,.appointment-layout{grid-template-columns:1fr;gap:32px}.contact-copy{max-width:none}
-		.appointment-form{order:1}.workshop-copy{order:2}
-	}
-	@media(max-width:37.5rem){
-		.static-hero{min-height:0}.static-hero__inner{padding-block:32px 33px}.static-hero h1{font-size:2.25rem}
-		.static-section{padding-block:35px 42px}.contact-layout,.appointment-layout{gap:28px}
-		.contact-copy h2,.workshop-copy h2,.map-section h2{font-size:1.95rem;margin-bottom:22px}
-		.form-panel{padding:20px}.field-grid{grid-template-columns:1fr}.field--wide{grid-column:auto}
-		.contact-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.contact-actions .button{min-width:0;padding-inline:.55rem;white-space:normal}
-		.facility-photo{height:260px}.map-frame{height:310px}.form-actions{align-items:stretch;flex-direction:column}.form-actions .button{width:100%}
-	}
-	@media(prefers-reduced-motion:reduce){.form-status{scroll-behavior:auto}}
+  .vq-static-page {
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .static-hero {
+    position: relative;
+    min-height: 245px;
+    overflow: hidden;
+    color: #fff;
+    background: var(--vq-coal);
+  }
+  .static-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      90deg,
+      #111922 0%,
+      #111922 48%,
+      #111922e5 62%,
+      #11192273 100%
+    );
+  }
+  .static-hero__media {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 45%;
+    opacity: 0.72;
+  }
+  .static-hero__media :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    filter: saturate(0.76) contrast(1.03);
+  }
+  .static-hero__inner {
+    position: relative;
+    z-index: 2;
+    padding-block: 47px;
+  }
+  .static-hero :global(.breadcrumbs) {
+    margin-bottom: 12px;
+    color: #aebcc7;
+  }
+  .static-hero :global(.breadcrumbs a:hover) {
+    color: #fff;
+  }
+  .static-hero h1 {
+    max-width: 900px;
+    margin: 0 0 13px;
+    font-size: clamp(2.2rem, 4vw, 3.45rem);
+    font-weight: 900;
+    line-height: 1.08;
+  }
+  .static-hero p {
+    max-width: 780px;
+    margin: 0;
+    color: #d0d9df;
+    font-size: 0.875rem;
+    line-height: 1.75;
+  }
+  .static-section {
+    padding-block: 47px 55px;
+  }
+  .contact-layout,
+  .appointment-layout {
+    min-width: 0;
+    display: grid;
+    align-items: start;
+    gap: 42px;
+  }
+  .contact-layout > *,
+  .appointment-layout > * {
+    min-width: 0;
+  }
+  .contact-layout {
+    grid-template-columns: 1.15fr 0.85fr;
+  }
+  .appointment-layout {
+    grid-template-columns: 1.16fr 0.84fr;
+  }
+  .contact-copy h2,
+  .workshop-copy h2,
+  .map-section h2 {
+    margin: 10px 0 31px;
+    font-size: clamp(2rem, 3.25vw, 2.82rem);
+    font-weight: 900;
+    line-height: 1.13;
+  }
+  .section-intro {
+    margin: 0;
+    color: var(--vq-ink);
+    font-size: 0.92rem;
+    line-height: 1.8;
+  }
+  .contact-lines {
+    display: grid;
+    gap: 0;
+    margin-top: 25px;
+  }
+  .contact-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 0 0 16px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--vq-line);
+  }
+  .contact-icon {
+    width: 36px;
+    height: 50px;
+    display: grid !important;
+    place-items: center;
+    flex: 0 0 auto;
+    margin: 0 !important;
+    color: var(--vq-red) !important;
+    background: #f4f5f5;
+    font-size: 1.15rem !important;
+  }
+  .contact-line > div {
+    min-width: 0;
+  }
+  .contact-line strong {
+    display: block;
+    font-size: 0.75rem;
+  }
+  .contact-line span {
+    display: block;
+    margin-top: 4px;
+    color: var(--vq-muted);
+    font-size: 0.75rem;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  .contact-line a {
+    text-decoration: none;
+  }
+  .contact-line a:hover {
+    color: var(--vq-red);
+  }
+  .contact-links {
+    display: flex !important;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 0.45rem;
+  }
+  .contact-links b {
+    font-weight: 400;
+  }
+  .source-note {
+    margin: 25px 0;
+    padding: 20px 23px;
+    color: #283640;
+    background: #f9f4f3;
+    border-left: 4px solid var(--vq-red);
+    font-size: 0.78rem;
+    line-height: 1.8;
+  }
+  .contact-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    margin-top: 25px;
+  }
+  .contact-actions .button {
+    min-height: 46px;
+    padding-inline: 20px;
+    font-size: 0.74rem;
+    font-weight: 800;
+  }
+  .contact-actions .button--dark {
+    color: #fff;
+  }
+  .form-panel {
+    min-width: 0;
+    padding: 36px;
+    background: #fff;
+    border: 1px solid var(--vq-line);
+  }
+  .form-panel h2 {
+    margin: 0 0 23px;
+    font-size: 1.7rem;
+    font-weight: 900;
+  }
+  .form-intro {
+    margin: -8px 0 23px;
+    color: var(--vq-muted);
+    font-size: 0.75rem;
+    line-height: 1.75;
+  }
+  .demo-note {
+    margin-bottom: 21px;
+    padding: 12px 16px;
+    color: #65572b;
+    background: #fff8e8;
+    border: 1px solid #f1e0af;
+    font-size: 0.68rem;
+    line-height: 1.6;
+  }
+  .field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 19px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+  .field--wide {
+    grid-column: 1/-1;
+  }
+  .field label {
+    color: #33414d;
+    font-size: 0.68rem;
+    font-weight: 800;
+  }
+  .field :is(input, select, textarea) {
+    width: 100%;
+    min-height: 46px;
+    padding: 12px 13px;
+    color: var(--vq-ink);
+    background: #fff;
+    border: 1px solid #dce1e3;
+    border-radius: 0;
+    outline: none;
+    font-size: 0.75rem;
+  }
+  .field textarea {
+    min-height: 136px;
+    resize: vertical;
+  }
+  .field :is(input, select, textarea):focus {
+    border-color: var(--vq-red);
+    box-shadow: 0 0 0 3px #d42e3010;
+  }
+  .form-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 22px;
+  }
+  .form-actions button {
+    min-height: 46px;
+    padding-inline: 20px;
+    color: #fff;
+    border-radius: 0;
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.015em;
+  }
+  .form-hint {
+    max-width: 290px;
+    color: var(--vq-muted);
+    font-size: 0.68rem;
+    line-height: 1.6;
+  }
+  .form-status {
+    min-height: 44px;
+    margin: 13px 0 0;
+    padding: 13px 17px;
+    color: #3b4851;
+    background: #f1f3f3;
+    font-size: 0.75rem;
+    line-height: 1.6;
+  }
+  .form-status[data-kind="success"] {
+    color: #266537;
+    background: #eff7f0;
+  }
+  .map-section,
+  .appointment-section {
+    background: var(--vq-soft);
+  }
+  .appointment-section {
+    padding-bottom: 72px;
+  }
+  .map-section {
+    padding-block: 40px 50px;
+  }
+  .map-section h2 {
+    margin-bottom: 26px;
+  }
+  .map-frame {
+    width: 100%;
+    height: 350px;
+    background: #e8e8e5;
+    border: 0;
+  }
+  .map-caption {
+    margin: 11px 0 0;
+    color: #85919b;
+    font-size: 0.68rem;
+  }
+  .map-caption a {
+    color: var(--vq-red);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .workshop-copy .section-intro {
+    margin-bottom: 23px;
+  }
+  .workshop-copy .contact-lines {
+    margin-top: 0;
+  }
+  .facility-photo {
+    position: relative;
+    height: 300px;
+    margin: 0;
+    overflow: hidden;
+    background: #283440;
+  }
+  .facility-photo :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .facility-photo figcaption {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    padding: 16px 25px;
+    color: var(--vq-ink);
+    background: #fff;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .facility-caption {
+    margin: 15px 0 0;
+    color: #85919b;
+    font-size: 0.68rem;
+    line-height: 1.7;
+  }
+  .facility-caption a {
+    color: inherit;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  @media (max-width: 56.25rem) {
+    .static-hero__media {
+      width: 100%;
+      opacity: 0.42;
+    }
+    .static-hero::after {
+      background: linear-gradient(90deg, #111922f2, #111922c2);
+    }
+    .contact-layout,
+    .appointment-layout {
+      grid-template-columns: 1fr;
+      gap: 32px;
+    }
+    .contact-copy {
+      max-width: none;
+    }
+    .appointment-form {
+      order: 1;
+    }
+    .workshop-copy {
+      order: 2;
+    }
+  }
+  @media (max-width: 37.5rem) {
+    .static-hero {
+      min-height: 0;
+    }
+    .static-hero__inner {
+      padding-block: 32px 33px;
+    }
+    .static-hero h1 {
+      font-size: 2.25rem;
+    }
+    .static-section {
+      padding-block: 35px 42px;
+    }
+    .contact-layout,
+    .appointment-layout {
+      gap: 28px;
+    }
+    .contact-copy h2,
+    .workshop-copy h2,
+    .map-section h2 {
+      font-size: 1.95rem;
+      margin-bottom: 22px;
+    }
+    .form-panel {
+      padding: 20px;
+    }
+    .field-grid {
+      grid-template-columns: 1fr;
+    }
+    .field--wide {
+      grid-column: auto;
+    }
+    .contact-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .contact-actions .button {
+      min-width: 0;
+      padding-inline: 0.55rem;
+      white-space: normal;
+    }
+    .facility-photo {
+      height: 260px;
+    }
+    .map-frame {
+      height: 310px;
+    }
+    .form-actions {
+      align-items: stretch;
+      flex-direction: column;
+    }
+    .form-actions .button {
+      width: 100%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .form-status {
+      scroll-behavior: auto;
+    }
+  }
+  .form-consent {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    margin-top: 1rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--vq-ink);
+  }
+  .form-consent input {
+    flex: none;
+    margin-top: 0.2rem;
+    accent-color: var(--vq-red);
+  }
+  .form-actions button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+  }
+  .form-status[data-kind="error"] {
+    color: #852626;
+    background: #fff0ef;
+    overflow-wrap: anywhere;
+  }
+  .form-status {
+    overflow-wrap: anywhere;
+  }
 </style>
