@@ -12,21 +12,67 @@ interface Props extends HTMLAttributes<"div"> {
   scale?: ProseScale;
 }
 
-const {
-  content,
-  scale = "base",
-  class: className,
-  ...rest
-} = Astro.props;
+const { content, scale = "base", class: className, ...rest } = Astro.props;
 ---
 
-<div
-  class:list={["prose", className]}
-  data-scale={scale}
-  {...rest}
->
+<div class:list={["prose", className]} data-scale={scale} {...rest}>
   {content !== undefined ? <PortableText value={content} /> : <slot />}
 </div>
+
+<script>
+  // Only enhance rendered public tables. Keep the actual table/row/cell semantics and CMS data unchanged.
+  let observer: ResizeObserver | undefined;
+  function initTableScroll() {
+    observer?.disconnect();
+    observer =
+      typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver((entries) => {
+            entries.forEach((entry) => {
+              if (!(entry.target instanceof HTMLElement)) return;
+              const wrapper = entry.target.closest<HTMLElement>(
+                ".prose-table-scroll",
+              );
+              if (wrapper) sync(wrapper);
+            });
+          });
+    function sync(wrapper: HTMLElement) {
+      const overflow = wrapper.scrollWidth > wrapper.clientWidth + 1;
+      if (overflow) wrapper.tabIndex = 0;
+      else wrapper.removeAttribute("tabindex");
+    }
+    document
+      .querySelectorAll<HTMLTableElement>(".prose table")
+      .forEach((table) => {
+        // Do not wrap an actively edited rich-text field or nest independent scrollers.
+        if (table.closest('[contenteditable="true"]')) return;
+        let wrapper = table.closest<HTMLElement>(".prose-table-scroll");
+        if (!wrapper) {
+          wrapper = document.createElement("div");
+          wrapper.className = "prose-table-scroll";
+          wrapper.setAttribute("role", "region");
+          const label =
+            table.getAttribute("aria-label") ||
+            table.caption?.textContent?.trim();
+          wrapper.setAttribute(
+            "aria-label",
+            label ||
+              (document.documentElement.lang.toLowerCase().startsWith("vi")
+                ? "Bảng dữ liệu, cuộn ngang khi cần"
+                : "Data table, scroll horizontally if needed"),
+          );
+          table.parentNode?.insertBefore(wrapper, table);
+          wrapper.appendChild(table);
+        }
+        sync(wrapper);
+        observer?.observe(wrapper);
+        observer?.observe(table);
+      });
+  }
+  initTableScroll();
+  document.addEventListener("astro:before-swap", () => observer?.disconnect());
+  document.addEventListener("astro:page-load", initTableScroll);
+</script>
 
 <style>
   @layer components {
@@ -35,10 +81,16 @@ const {
       line-height: var(--leading-relaxed);
     }
 
-    .prose[data-scale="base"] { font-size: var(--font-size-base); }
-    .prose[data-scale="large"] { font-size: var(--font-size-lg); }
+    .prose[data-scale="base"] {
+      font-size: var(--font-size-base);
+    }
+    .prose[data-scale="large"] {
+      font-size: var(--font-size-lg);
+    }
 
-    .prose :global(p) { margin-bottom: 1.5em; }
+    .prose :global(p) {
+      margin-bottom: 1.5em;
+    }
 
     .prose :global(h2) {
       margin-top: 2.5em;
@@ -96,7 +148,9 @@ const {
       padding-left: 1.5em;
     }
 
-    .prose :global(li) { margin-bottom: 0.5em; }
+    .prose :global(li) {
+      margin-bottom: 0.5em;
+    }
 
     .prose :global(img) {
       display: block;
@@ -122,5 +176,29 @@ const {
     .prose :global(a:hover) {
       text-decoration-thickness: 2px;
     }
+  }
+  .prose {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .prose :global(.prose-table-scroll) {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .prose :global(.prose-table-scroll:focus-visible) {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  .prose :global(.prose-table-scroll > table) {
+    max-width: none;
+    min-width: 100%;
+    width: max-content;
+  }
+  .prose :global(.prose-table-scroll :is(th, td)) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+    max-width: 26rem;
   }
 </style>
