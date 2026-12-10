@@ -1,0 +1,824 @@
+---
+// Public widget. Secret keys never enter markup or client code.
+interface Props {
+  bookingHref?: string | null;
+  contactHref?: string | null;
+}
+const { bookingHref, contactHref } = Astro.props;
+---
+
+<div id="vq-chatbot" class="vq-chatbot" hidden>
+  <button
+    class="vq-launcher"
+    type="button"
+    data-vq-open
+    aria-label="Mở trợ lý AI Vinh Quang"
+    aria-expanded="false"
+    aria-controls="vq-chat-panel"
+  >
+    <svg
+      viewBox="0 0 24 24"
+      width="24"
+      height="24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      aria-hidden="true"
+      ><path
+        d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-5.5A7.5 7.5 0 1 1 20 11.5Z"
+      ></path><path d="M8 11.5h8M8 14.5h5"></path></svg
+    >
+    <span>Hỏi đáp AI</span>
+  </button>
+  <section
+    id="vq-chat-panel"
+    class="vq-panel"
+    role="region"
+    aria-label="Trợ lý AI Vinh Quang"
+    hidden
+  >
+    <header class="vq-head">
+      <div class="vq-mark" aria-hidden="true">VQ</div><div class="vq-title">
+        <strong>Vinh Quang AI</strong><span>Trợ lý kỹ thuật ô tô</span>
+      </div><button
+        type="button"
+        data-vq-new
+        aria-label="Cuộc trò chuyện mới"
+        title="Cuộc trò chuyện mới">＋</button
+      ><button type="button" data-vq-close aria-label="Đóng trợ lý">×</button>
+    </header>
+    <div
+      data-vq-log
+      class="vq-log"
+      role="log"
+      aria-live="polite"
+      aria-relevant="additions text"
+      tabindex="0"
+    >
+      <div class="vq-welcome" data-vq-welcome>
+        <span class="vq-kicker">VINH QUANG MOTORS</span><h2>
+          Xe của bạn cần hỗ trợ gì?
+        </h2><p>
+          Tôi có thể giúp bạn tra cứu mã lỗi, phụ tùng, bảo dưỡng, sửa chữa và
+          chính sách dịch vụ của Vinh Quang.
+        </p>
+        <div class="vq-prompts">
+          <button
+            type="button"
+            data-vq-prompt="Vinh Quang có những dịch vụ sửa chữa nào?"
+            >Các dịch vụ sửa chữa</button
+          ><button
+            type="button"
+            data-vq-prompt="Xe báo mã P0300 có nghĩa là gì?"
+            >Tra cứu mã lỗi</button
+          ><button
+            type="button"
+            data-vq-prompt="Có lọc dầu nào phù hợp Mitsubishi Mirage?"
+            >Tìm phụ tùng</button
+          ><button
+            type="button"
+            data-vq-prompt="Chính sách bảo hành sửa chữa hiện nay như thế nào?"
+            >Chính sách bảo hành</button>
+        </div>
+      </div>
+    </div>
+    <div class="vq-actions">
+      {bookingHref && <a href={bookingHref}>Đặt lịch bảo dưỡng</a>}{
+        contactHref && <a href={contactHref}>Liên hệ xưởng</a>
+      }
+    </div>
+    <form data-vq-form class="vq-form">
+      <label class="vq-consent" data-vq-history-label hidden
+        ><input type="checkbox" data-vq-history /> Cho phép lưu hội thoại để cải thiện
+        chất lượng.</label
+      >
+      <p class="vq-notice">
+        Câu hỏi được xử lý bởi Gemini. Không gửi số điện thoại, VIN, biển số
+        hoặc giấy tờ. AI không thay thế kiểm tra xe thực tế.
+      </p>
+      <div data-vq-turnstile class="vq-verification"></div>
+      <div class="vq-input">
+        <textarea
+          data-vq-question
+          aria-label="Câu hỏi của bạn"
+          rows="2"
+          maxlength="1500"
+          required
+          placeholder="Nhập câu hỏi về xe của bạn…"></textarea><button
+          type="submit"
+          data-vq-send
+          disabled
+          aria-label="Gửi câu hỏi">Gửi ↗</button>
+      </div>
+      <p class="vq-status" data-vq-status role="status"></p>
+    </form>
+  </section>
+</div>
+<script>
+  type Source = { id: number; title: string; url: string };
+  type Message = {
+    role: "user" | "assistant";
+    text: string;
+    sources?: Source[];
+  };
+  type ChatConfig = { enabled: boolean; siteKey: string; saveHistory: boolean };
+  function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+  type WidgetAPI = {
+    render(el: HTMLElement, options: Record<string, unknown>): string;
+    reset(id: string): void;
+    remove(id: string): void;
+  };
+  const host = document.getElementById("vq-chatbot");
+  if (host) {
+    const root = host;
+    const open = root.querySelector("[data-vq-open]") as HTMLButtonElement;
+    const close = root.querySelector("[data-vq-close]") as HTMLButtonElement;
+    const panel = root.querySelector("#vq-chat-panel") as HTMLElement;
+    const log = root.querySelector("[data-vq-log]") as HTMLElement;
+    const welcome = root.querySelector("[data-vq-welcome]") as HTMLElement;
+    const form = root.querySelector("[data-vq-form]") as HTMLFormElement;
+    const question = root.querySelector(
+      "[data-vq-question]",
+    ) as HTMLTextAreaElement;
+    const send = root.querySelector("[data-vq-send]") as HTMLButtonElement;
+    const status = root.querySelector("[data-vq-status]") as HTMLElement;
+    const historyLabel = root.querySelector(
+      "[data-vq-history-label]",
+    ) as HTMLElement;
+    const consent = root.querySelector("[data-vq-history]") as HTMLInputElement;
+    const turnstileBox = root.querySelector(
+      "[data-vq-turnstile]",
+    ) as HTMLElement;
+    const storageKey = "vq-chat-v1";
+    let config: ChatConfig | null = null;
+    let messages: Message[] = [];
+    let conversationId = crypto.randomUUID();
+    let token = "";
+    let widgetId: string | null = null;
+    let busy = false;
+    let loadingWidget = false;
+    const api = () =>
+      (window as unknown as { turnstile?: WidgetAPI }).turnstile;
+    const update = () => {
+      send.disabled = busy || !token || !question.value.trim();
+    };
+    const showStatus = (message: string) => {
+      status.textContent = message;
+    };
+    const removeStorage = () => {
+      try {
+        localStorage.removeItem(storageKey);
+      } catch {}
+    };
+    const localRedact = (text: string) =>
+      text
+        .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[đã ẩn email]")
+        .replace(/\b[A-HJ-NPR-Z0-9]{17}\b/gi, "[đã ẩn VIN]")
+        .replace(
+          /(?<!\d)(?:\+?84|0)(?:[ .()-]*\d){8,10}(?!\d)/g,
+          "[đã ẩn số điện thoại]",
+        );
+    const save = () => {
+      if (!config?.saveHistory || !consent.checked) {
+        removeStorage();
+        return;
+      }
+      try {
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify({
+            conversationId,
+            messages: messages
+              .slice(-20)
+              .map((m) => ({ ...m, text: localRedact(m.text) })),
+          }),
+        );
+      } catch {}
+    };
+    function sourcesOf(raw: unknown): Source[] {
+      if (!Array.isArray(raw)) return [];
+      return raw.slice(0, 8).flatMap((s) => {
+        try {
+          const url = new URL(String(s.url));
+          return url.origin === location.origin &&
+            url.protocol === "https:" &&
+            typeof s.id === "number"
+            ? [
+                {
+                  id: s.id,
+                  title: String(s.title).slice(0, 300),
+                  url: url.href,
+                },
+              ]
+            : [];
+        } catch {
+          return [];
+        }
+      });
+    }
+    function appendText(parent: HTMLElement, text: string, sources: Source[]) {
+      // Render as DOM nodes, never innerHTML; citation anchors are server-provided, same origin only.
+      for (const piece of text.split(/(\[\d+\]|\*\*[^*\n]+\*\*)/g)) {
+        const match = /^\[(\d+)\]$/.exec(piece);
+        const source = match
+          ? sources.find((s) => s.id === Number(match[1]))
+          : null;
+        if (source) {
+          const a = document.createElement("a");
+          a.href = source.url;
+          a.textContent = piece;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          parent.appendChild(a);
+        } else if (
+          piece.startsWith("**") &&
+          piece.endsWith("**") &&
+          piece.length > 4
+        ) {
+          const strong = document.createElement("strong");
+          strong.textContent = piece.slice(2, -2);
+          parent.appendChild(strong);
+        } else parent.appendChild(document.createTextNode(piece));
+      }
+    }
+    function render(message: Message) {
+      welcome.hidden = true;
+      const article = document.createElement("article");
+      article.className = `vq-message ${message.role === "user" ? "vq-user" : "vq-assistant"}`;
+      article.setAttribute(
+        "aria-label",
+        message.role === "user" ? "Bạn" : "Trợ lý AI",
+      );
+      const sources = sourcesOf(message.sources);
+      const lines = message.text.split("\n");
+      let list: HTMLUListElement | null = null;
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          list = null;
+          continue;
+        }
+        if (/^[-*]\s+/.test(trimmed)) {
+          if (!list) {
+            list = document.createElement("ul");
+            article.appendChild(list);
+          }
+          const li = document.createElement("li");
+          appendText(li, trimmed.replace(/^[-*]\s+/, ""), sources);
+          list.appendChild(li);
+          continue;
+        }
+        list = null;
+        const heading = /^#{1,4}\s+/.test(trimmed);
+        const p = document.createElement(heading ? "h3" : "p");
+        appendText(p, trimmed.replace(/^#{1,4}\s+/, ""), sources);
+        article.appendChild(p);
+      }
+      if (sources.length) {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = `Nguồn tham khảo (${sources.length})`;
+        details.appendChild(summary);
+        for (const source of sources) {
+          const a = document.createElement("a");
+          a.href = source.url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = `[${source.id}] ${source.title}`;
+          details.appendChild(a);
+        }
+        article.appendChild(details);
+      }
+      log.appendChild(article);
+      log.scrollTop = log.scrollHeight;
+    }
+    function restore() {
+      if (!config?.saveHistory) return;
+      try {
+        const raw = JSON.parse(localStorage.getItem(storageKey) || "null");
+        if (
+          raw &&
+          Array.isArray(raw.messages) &&
+          typeof raw.conversationId === "string" &&
+          /^[0-9a-f-]{36}$/i.test(raw.conversationId)
+        ) {
+          conversationId = raw.conversationId;
+          consent.checked = true;
+          messages = raw.messages.slice(-20).flatMap((m: unknown) => {
+            if (!m || typeof m !== "object") return [];
+            const item = m as Message;
+            if (
+              (item.role !== "user" && item.role !== "assistant") ||
+              typeof item.text !== "string"
+            )
+              return [];
+            return [
+              {
+                role: item.role,
+                text: item.text.slice(0, 18000),
+                sources: sourcesOf(item.sources),
+              },
+            ];
+          });
+          for (const message of messages) render(message);
+        }
+      } catch {
+        removeStorage();
+      }
+    }
+    function renderChallenge() {
+      if (widgetId !== null || loadingWidget || !config?.siteKey) return;
+      const mount = () => {
+        if (widgetId !== null || !api()) return;
+        loadingWidget = false;
+        try {
+          widgetId = api()!.render(turnstileBox, {
+            sitekey: config!.siteKey,
+            action: "vq_chat",
+            theme: "light",
+            size: window.innerWidth <= 375 ? "compact" : "flexible",
+            callback: (t: string) => {
+              token = t;
+              showStatus("");
+              update();
+            },
+            "expired-callback": () => {
+              token = "";
+              update();
+            },
+            "error-callback": () => {
+              token = "";
+              showStatus("Xác minh bảo mật chưa thành công. Vui lòng thử lại.");
+              update();
+            },
+          });
+        } catch {
+          showStatus("Không thể tải xác minh bảo mật.");
+        }
+      };
+      if (api()) {
+        mount();
+        return;
+      }
+      loadingWidget = true;
+      const script = document.createElement("script");
+      script.src =
+        "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.onload = mount;
+      script.onerror = () => {
+        loadingWidget = false;
+        showStatus("Không thể tải xác minh bảo mật. Đóng và mở lại để thử.");
+      };
+      document.head.appendChild(script);
+    }
+    function toggle(value: boolean) {
+      panel.hidden = !value;
+      open.setAttribute("aria-expanded", String(value));
+      if (value) {
+        renderChallenge();
+        question.focus();
+      } else open.focus();
+    }
+    open.addEventListener("click", () => toggle(panel.hasAttribute("hidden")));
+    close.addEventListener("click", () => toggle(false));
+    root.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !panel.hasAttribute("hidden"))
+        toggle(false);
+    });
+    root.querySelector("[data-vq-new]")?.addEventListener("click", () => {
+      if (busy) return;
+      messages = [];
+      conversationId = crypto.randomUUID();
+      for (const el of log.querySelectorAll(".vq-message")) el.remove();
+      welcome.hidden = false;
+      question.value = "";
+      removeStorage();
+      showStatus("");
+      update();
+      question.focus();
+    });
+    root.querySelectorAll("[data-vq-prompt]").forEach((el) =>
+      el.addEventListener("click", () => {
+        question.value = el.getAttribute("data-vq-prompt") ?? "";
+        update();
+        question.focus();
+      }),
+    );
+    question.addEventListener("input", update);
+    consent.addEventListener("change", save);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const text = question.value.trim();
+      if (busy || !token || !text) return;
+      const prior = messages
+        .slice(-6)
+        .map(({ role, text }) => ({ role, text: text.slice(0, 1200) }));
+      busy = true;
+      update();
+      showStatus("Đang tìm tài liệu và phân tích câu hỏi…");
+      const currentToken = token;
+      token = "";
+      question.value = "";
+      const msg: Message = { role: "user", text };
+      messages.push(msg);
+      render(msg);
+      try {
+        const res = await fetch("/api/chatbot/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(95000),
+          body: JSON.stringify({
+            question: text,
+            locale: "vi",
+            conversationId,
+            history: prior,
+            turnstileToken: currentToken,
+            consent: consent.checked,
+          }),
+        });
+        const result: unknown = await res.json();
+        if (!isRecord(result) || !res.ok || typeof result.answer !== "string")
+          throw new Error(
+            isRecord(result) && typeof result.error === "string"
+              ? result.error
+              : "Không thể nhận câu trả lời.",
+          );
+        const answer: Message = {
+          role: "assistant",
+          text: result.answer,
+          sources: sourcesOf(result.sources),
+        };
+        messages.push(answer);
+        render(answer);
+        save();
+        showStatus(
+          result.degraded === true
+            ? "Một số nguồn tìm kiếm chưa sẵn sàng; câu trả lời có thể còn thiếu."
+            : "",
+        );
+      } catch (error) {
+        messages.pop();
+        log.lastElementChild?.classList.contains("vq-user") &&
+          log.lastElementChild.remove();
+        if (!messages.length) welcome.hidden = false;
+        question.value = text;
+        showStatus(
+          error instanceof Error
+            ? error.message
+            : "Mất kết nối. Vui lòng thử lại.",
+        );
+      } finally {
+        busy = false;
+        if (widgetId !== null)
+          try {
+            api()?.reset(widgetId);
+          } catch {}
+        update();
+      }
+    });
+    fetch("/api/chatbot/ask", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: unknown) => {
+        if (
+          !isRecord(data) ||
+          data.enabled !== true ||
+          typeof data.siteKey !== "string" ||
+          !data.siteKey ||
+          typeof data.saveHistory !== "boolean"
+        )
+          return;
+        config = {
+          enabled: true,
+          siteKey: data.siteKey,
+          saveHistory: data.saveHistory,
+        };
+        historyLabel.hidden = !config.saveHistory;
+        root.hidden = false;
+        restore();
+      })
+      .catch(() => {});
+  }
+</script>
+<style>
+  .vq-chatbot[hidden],
+  .vq-panel[hidden],
+  .vq-welcome[hidden],
+  .vq-consent[hidden] {
+    display: none !important;
+  }
+  .vq-chatbot {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 998;
+    font-family: var(--font-body, Arial, sans-serif);
+    color: #121a22;
+    line-height: 1.5;
+  }
+  .vq-launcher {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    border: 0;
+    border-radius: 28px;
+    background: #b82227;
+    color: #fff !important;
+    padding: 12px 20px;
+    min-height: 48px;
+    box-shadow: 0 6px 24px #11192244;
+    font-weight: 800;
+    font-size: 14px;
+  }
+  .vq-launcher:hover {
+    background: #9e1c22;
+  }
+  .vq-panel {
+    position: absolute;
+    right: 0;
+    bottom: 62px;
+    width: min(440px, calc(100vw - 32px));
+    height: min(710px, calc(100dvh - 105px));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: white;
+    border: 1px solid #d9dce0;
+    border-radius: 14px;
+    box-shadow: 0 20px 70px #11192242;
+  }
+  .vq-head {
+    background: #b82227;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    flex-shrink: 0;
+  }
+  .vq-mark {
+    display: grid;
+    place-items: center;
+    border: 1px solid #ffffff80;
+    border-radius: 8px;
+    width: 40px;
+    height: 40px;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+  }
+  .vq-title {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 1px;
+  }
+  .vq-title strong {
+    font-size: 16px;
+  }
+  .vq-title span {
+    font-size: 12px;
+    color: #fff2f2;
+  }
+  .vq-head button {
+    font-size: 24px;
+    color: #fff !important;
+    border: 0;
+    background: transparent;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 6px;
+  }
+  .vq-head button:hover {
+    background: #ffffff22;
+  }
+  .vq-log {
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    min-height: 0;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: #f5f6f5;
+  }
+  .vq-welcome {
+    padding: 10px 2px;
+  }
+  .vq-kicker {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    color: #b82227;
+  }
+  .vq-welcome h2 {
+    font-size: 23px;
+    line-height: 1.2;
+    margin: 8px 0;
+  }
+  .vq-welcome p {
+    font-size: 13px;
+    margin: 0 0 14px;
+    color: #4f5b65;
+  }
+  .vq-prompts {
+    display: grid;
+    gap: 7px;
+  }
+  .vq-prompts button {
+    padding: 10px 12px;
+    text-align: left;
+    background: #fff;
+    border: 1px solid #ccd1d5;
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  .vq-prompts button:hover {
+    border-color: #b82227;
+    color: #b82227;
+  }
+  .vq-actions {
+    display: flex;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #fff;
+    border-top: 1px solid #e2e5e6;
+    flex-wrap: wrap;
+  }
+  .vq-actions a {
+    flex: 1;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    padding: 8px 5px;
+    border: 1px solid #cbd0d5;
+    border-radius: 5px;
+    color: #25313c;
+  }
+  .vq-actions a:first-child {
+    background: #b82227;
+    color: #fff;
+    border-color: #b82227;
+  }
+  .vq-form {
+    padding: 8px 12px 10px;
+    background: #fff;
+    flex-shrink: 0;
+  }
+  .vq-notice,
+  .vq-status {
+    font-size: 11px;
+    color: #56636e;
+    margin: 3px 0 6px;
+    line-height: 1.45;
+  }
+  .vq-consent {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 11px;
+    color: #343f49;
+    margin: 3px 0;
+  }
+  .vq-verification {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .vq-input {
+    display: flex;
+    gap: 6px;
+    align-items: stretch;
+  }
+  .vq-input textarea {
+    width: 100%;
+    min-width: 0;
+    resize: vertical;
+    max-height: 100px;
+    border: 1px solid #adb7bf;
+    border-radius: 6px;
+    padding: 9px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .vq-input button {
+    flex: 0 0 65px;
+    background: #b82227;
+    color: white !important;
+    border: 0;
+    border-radius: 6px;
+    font-weight: 800;
+    font-size: 13px;
+  }
+  .vq-input button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .vq-status {
+    min-height: 1em;
+    color: #9b2124;
+  }
+  .vq-chatbot :is(button, a, textarea, input):focus-visible {
+    outline: 3px solid #1263ab;
+    outline-offset: 2px;
+  }
+  .vq-log :global(.vq-message) {
+    max-width: 94%;
+    border-radius: 9px;
+    padding: 10px 12px;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .vq-log :global(.vq-user) {
+    align-self: flex-end;
+    background: #b82227;
+    color: white;
+  }
+  .vq-log :global(.vq-assistant) {
+    align-self: flex-start;
+    background: #fff;
+    border: 1px solid #dfe3e5;
+    color: #121a22;
+  }
+  .vq-log :global(.vq-message p) {
+    margin: 0 0 7px;
+    white-space: pre-wrap;
+  }
+  .vq-log :global(.vq-message p:last-child) {
+    margin-bottom: 0;
+  }
+  .vq-log :global(.vq-message h3) {
+    font-size: 14px;
+    margin: 8px 0 5px;
+    line-height: 1.4;
+  }
+  .vq-log :global(.vq-message ul) {
+    padding-left: 18px;
+    margin: 5px 0;
+  }
+  .vq-log :global(.vq-message details) {
+    border-top: 1px solid #e1e5e7;
+    padding-top: 7px;
+    font-size: 12px;
+  }
+  .vq-log :global(.vq-message a) {
+    color: #9b2124;
+    text-decoration: underline;
+  }
+  .vq-log :global(.vq-message details a) {
+    display: block;
+    margin-top: 6px;
+  }
+  @media (max-width: 1200px) {
+    .vq-chatbot {
+      bottom: 68px;
+      right: 12px;
+    }
+    .vq-panel {
+      height: min(650px, calc(100dvh - 148px));
+    }
+  }
+  @media (max-width: 480px) {
+    .vq-chatbot {
+      right: 10px;
+      bottom: 64px;
+    }
+    .vq-panel {
+      right: 0;
+      width: calc(100vw - 20px);
+      height: min(640px, calc(100dvh - 130px));
+      bottom: 55px;
+    }
+    .vq-launcher {
+      padding: 10px 15px;
+      min-height: 44px;
+    }
+    .vq-log {
+      padding: 10px;
+    }
+    .vq-head {
+      padding: 8px 10px;
+    }
+    .vq-form {
+      padding: 6px 9px;
+    }
+    .vq-actions {
+      padding: 5px 9px;
+    }
+    .vq-notice {
+      font-size: 10px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .vq-chatbot * {
+      scroll-behavior: auto !important;
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+</style>
