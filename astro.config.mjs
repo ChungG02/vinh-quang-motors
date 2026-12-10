@@ -1,4 +1,5 @@
 import cloudflare from "@astrojs/cloudflare";
+import { cacheCloudflare } from "@astrojs/cloudflare/cache";
 import react from "@astrojs/react";
 import { d1, r2, sandbox } from "@emdash-cms/cloudflare";
 import { defineConfig, fontProviders } from "astro/config";
@@ -44,7 +45,6 @@ function localizedPublicRoutes({ defaultLocale, locales }) {
             const pattern = route.pattern
               ? `/${locale}/${route.pattern}`
               : `/${locale}`;
-
             injectRoute({
               pattern,
               entrypoint: new URL(route.entrypoint, import.meta.url),
@@ -64,6 +64,9 @@ function localizedPublicRoutes({ defaultLocale, locales }) {
 export default defineConfig({
   output: "server",
   adapter: cloudflare(),
+  // EmDash 1.6 applies its native media cache and purge tags when this provider exists.
+  // Do not add broad routeRules: src/middleware.ts keeps other SSR routes uncached.
+  cache: { provider: cacheCloudflare() },
   i18n: siteI18n,
   image: {
     layout: "constrained",
@@ -102,7 +105,7 @@ export default defineConfig({
       provider: fontProviders.google(),
       name: "JetBrains Mono",
       cssVariable: "--font-jetbrains-mono",
-      weights: [400, 500],
+      weights: [400, 500, 600, 700],
       styles: ["normal"],
       subsets: ["latin"],
       fallbacks: ["monospace"],
