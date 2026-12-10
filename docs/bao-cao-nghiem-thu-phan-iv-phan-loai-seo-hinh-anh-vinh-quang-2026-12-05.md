@@ -26,6 +26,7 @@
 - Tổng dung lượng 137 media: 305.046.501 byte xuống 50.543.331 byte, giảm khoảng 83,43%.
 - Đã giữ nguyên storage key và MIME; metadata `size`, `width`, `height`, `content_hash` đã đồng bộ lại D1.
 - Bản gốc R2 được lưu phục hồi tại `.tmp-vinh-quang-part-iv-media-backup/` trong workspace nghiệm thu.
+  Sau đợt dọn workspace ngày 2026-12-10, thư mục này nằm trong `D:/PAT/_archives/vinh-quang/workspace-2026-12-10.zip`; xem [hướng dẫn khôi phục](workspace-hygiene.md).
 
 ## 3. Kiểm tra tự động
 

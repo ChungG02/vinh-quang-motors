@@ -13,6 +13,9 @@ dist/
 .temp/
 .tmp/
 
+# Local media downloaded by EmDash CLI seed/import commands
+/uploads/
+
 # Temporary files generated during development
 .tmp-*
 tmp-*
@@ -40,6 +43,7 @@ tmp-*
 *.log
 
 # Backup archives
+.local-archive/
 *.zip
 *.rar
 *.7z

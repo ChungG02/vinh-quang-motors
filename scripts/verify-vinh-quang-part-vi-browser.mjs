@@ -8,11 +8,11 @@ if (!args.includes('--base-url') || !baseArg) throw new Error('Use --base-url ht
 const base = new URL(baseArg).origin;
 if (!/^https?:/.test(base)) throw new Error('Invalid base URL');
 let pw;
-try { pw = createRequire(resolve('.tmp-vq-pat/package.json'))('playwright'); }
-catch { console.error('Install: npm install --prefix .tmp-vq-pat --no-save playwright; then npx --prefix .tmp-vq-pat playwright install chromium'); process.exit(2); }
+try { pw = createRequire(resolve('.cache/vq-browser/package.json'))('playwright'); }
+catch { console.error('Install: npm install --prefix .cache/vq-browser --no-save playwright; then npx --prefix .cache/vq-browser playwright install chromium'); process.exit(2); }
 const browser = await pw.chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
-const results = [], reportDir = resolve('.tmp-vinh-quang-part-vi-browser');
+const results = [], reportDir = resolve('.cache/browser-reports/part-vi');
 let mockMode = null, posted = 0;
 await mkdir(reportDir, { recursive: true });
 const report = (id, name, state, details = '') => { results.push({ id, name, state, details }); console.log(`${state} ${id} ${name}${details ? `: ${details}` : ''}`); };

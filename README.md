@@ -63,6 +63,10 @@ pnpm dev
 
 EmDash Admin is available under `/_emdash/admin` in the local application.
 
+The current site's media storage uses the Cloudflare R2 `MEDIA` binding configured in `astro.config.mjs`. The root `uploads/` directory is the EmDash CLI's default output for downloaded seed/import media; it is generated local data and is excluded from Git. It is not the website's media storage. Keep local R2 state under `.wrangler/` and migration/restore media separate from this CLI output.
+
+See [workspace hygiene](docs/workspace-hygiene.md) for generated files, local runtime data, browser tooling, and restoration of historical migration inputs.
+
 ## Verification
 
 Fast feedback while editing:

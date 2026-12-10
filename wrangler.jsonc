@@ -1,67 +1,70 @@
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "vinhquang",
-	"main": "./src/worker.ts",
-	"compatibility_date": "2026-02-24",
-	"compatibility_flags": [
-		"nodejs_compat"
-	],
-	"d1_databases": [
-		{
-			"binding": "DB",
-			"database_name": "vinhquang",
-			"database_id": "0c64cfa6-644f-45d3-ba57-aa7f6d4b6868",
-		},
-	],
-	"r2_buckets": [
-		{
-			"binding": "MEDIA",
-			"bucket_name": "vinhquang",
-		},
-	],
-	"kv_namespaces": [
-		{
-			"binding": "SESSION",
-			"id": "e2793f9eda0f443aba24266132854fd0",
-		},
-	],
-	"vars": {
-		"EMDASH_SITE_URL": "https://vinhquang.chungg02.workers.dev",
-		"CHATBOT_ENABLED": "false",
-		"CHATBOT_SYNC_ENABLED": "false",
-		"CHATBOT_MODEL": "gemini-4-hydrogen",
-		"CHATBOT_THINKING_LEVEL": "medium",
-		"CHATBOT_TURNSTILE_SITE_KEY": "",
-		"CHATBOT_SAVE_HISTORY": "false",
-		"CHATBOT_RETENTION_DAYS": "30",
-		"CHATBOT_DAILY_LIMIT": "200",
-	},
-	"vectorize": [
-		{
-			"binding": "VECTORIZE",
-			"index_name": "vinhquang-chatbot",
-			"remote": true
-		}
-	],
-	"ratelimits": [
-		{
-			"name": "CHATBOT_RATE_LIMIT",
-			"namespace_id": "10301",
-			"simple": {
-				"limit": 6,
-				"period": 60
-			},
-		},
-	],
-	// Sandboxed plugins require Worker Loader, available on Workers paid plans.
-	"worker_loaders": [
-		{
-			"binding": "LOADER",
-		},
-	],
-	"triggers": {
-		"crons": [
-			"*/5 * * * *"
-		],
-	},
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vinhquang",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-02-24",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vinhquang",
+      "database_id": "0c64cfa6-644f-45d3-ba57-aa7f6d4b6868",
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "vinhquang",
+    },
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SESSION",
+      "id": "e2793f9eda0f443aba24266132854fd0",
+    },
+    {
+      "binding": "CHATBOT_CACHE",
+      "id": "f6d24f2d62244056800045b2df599210",
+      "remote": true,
+    },
+  ],
+  "vars": {
+    "EMDASH_SITE_URL": "https://vinhquang.chungg02.workers.dev",
+    "CHATBOT_ENABLED": "false",
+    "CHATBOT_SYNC_ENABLED": "false",
+    "CHATBOT_MODEL": "gemini-4-hydrogen",
+    "CHATBOT_THINKING_LEVEL": "medium",
+    "CHATBOT_TURNSTILE_SITE_KEY": "",
+    "CHATBOT_SAVE_HISTORY": "false",
+    "CHATBOT_RETENTION_DAYS": "30",
+    "CHATBOT_DAILY_LIMIT": "200",
+    "CHATBOT_ANSWER_CACHE_ENABLED": "true",
+    "CHATBOT_ANSWER_CACHE_GENERATION": "1",
+  },
+  "vectorize": [
+    {
+      "binding": "VECTORIZE",
+      "index_name": "vinhquang-chatbot",
+      "remote": true,
+    },
+  ],
+  "ratelimits": [
+    {
+      "name": "CHATBOT_RATE_LIMIT",
+      "namespace_id": "10301",
+      "simple": {
+        "limit": 6,
+        "period": 60,
+      },
+    },
+  ],
+  // Sandboxed plugins require Worker Loader, available on Workers paid plans.
+  "worker_loaders": [
+    {
+      "binding": "LOADER",
+    },
+  ],
+  "triggers": {
+    "crons": ["*/5 * * * *"],
+  },
 }

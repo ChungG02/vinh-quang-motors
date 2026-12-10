@@ -11,11 +11,11 @@ const originArg = option('--base-url');
 if (!originArg) throw new Error('Use --base-url https://your-website');
 const base = new URL(originArg).origin;
 if (!/^https?:\/\//.test(base)) throw new Error('Invalid base URL');
-const req = createRequire(resolve('.tmp-vq-pat/package.json'));
-let pw; try {pw=req('playwright');} catch {throw new Error('Install Playwright: npm install --prefix .tmp-vq-pat --no-save playwright axe-core');}
+const req = createRequire(resolve('.cache/vq-browser/package.json'));
+let pw; try {pw=req('playwright');} catch {throw new Error('Install Playwright: npm install --prefix .cache/vq-browser --no-save playwright axe-core');}
 let axeSource; try {axeSource=await readFile(req.resolve('axe-core/axe.min.js'),'utf8');} catch {}
 const engine = ['chrome','msedge'].includes(selected) ? 'chromium' : selected;
-const reportDir=resolve('.tmp-vinh-quang-part-vii-browser',selected);
+const reportDir=resolve('.cache/browser-reports/part-vii',selected);
 await mkdir(join(reportDir,'screenshots'),{recursive:true});
 const results=[];
 const report=(id,name,state,details='')=>{results.push({id,name,state,details});console.log(`${state} ${id} ${name}${details?` — ${typeof details==='string'?details:JSON.stringify(details)}`:''}`);};
@@ -82,7 +82,7 @@ try{
   for(const width of widths){await page.setViewportSize({width,height:width<=430?844:900});for(const path of paths)await safe('RESP-001',`${path} ${width}px`,async()=>{const response=await go(path);await inspect(path,width,response);if(path==='/')await testHome(width);if(path==='/pages/quy-trinh-ky-thuat'&&(width===390||width===1440))await safe('ANIM-001',`service detail ${width}`,async()=>{const cards=page.locator('[data-journey-card]'),steps=page.locator('[data-process-step]');check('ANIM-001',`detail 5 steps ${width}`,await cards.count()===5&&await steps.count()===5);if(await steps.count()!==5)return;for(const i of [0,1,2,3,4,3,2,1,0]){await steps.nth(i).evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await page.waitForFunction(x=>document.querySelector('[data-service-journey]')?.dataset.activeStep===String(x),i,{timeout:3000});check('ANIM-001',`detail scroll step ${i+1} ${width}`,await cards.nth(i).getAttribute('aria-pressed')==='true');} });});}
   await safe('TECH-001','robots and sitemap',async()=>{const robots=await context.request.get(base+'/robots.txt');check('TECH-001','robots.txt',robots.ok()&&/sitemap:/i.test(await robots.text()));const sitemap=await context.request.get(base+'/sitemap.xml');const xml=await sitemap.text();check('TECH-001','sitemap.xml',sitemap.ok()&&/<(?:urlset|sitemapindex)\b/i.test(xml));const children=[...xml.matchAll(/<loc>\s*(.*?)\s*<\/loc>/gi)].map(m=>m[1]).filter(url=>url.startsWith(base+'/')&&/\.xml(?:\?.*)?$/.test(url)).slice(0,20);for(const url of children){const r=await context.request.get(url);const text=await r.text();check('TECH-001',`child sitemap ${safeURL(url)}`,r.ok()&&/<urlset\b/i.test(text)&&!text.includes('da-gui-cau-hoi-thanh-cong'));}report('TECH-001','complete URL crawl','NOT_TESTED','bounded sitemap syntax only; full crawl and old URL mappings separate');});
   report('TECH-001','field CWV p75 / Lighthouse / manual contrast','NOT_TESTED','Use Lighthouse + CrUX/RUM + manual keyboard/contrast; lab snapshot is not INP or field data.');
-  if(!axeSource)report('TECH-001','axe','NOT_TESTED','Install axe-core in .tmp-vq-pat');
+  if(!axeSource)report('TECH-001','axe','NOT_TESTED','Install axe-core in .cache/vq-browser');
   report('ANIM-003','demo matching, real-device touch, visual motion smoothness','NOT_TESTED','Inspect screenshots/video, compare approved demo on real devices.');
   report('TECH-001','Part VI real form storage / staff acknowledgement','NOT_TESTED','No real POST; separate staging evidence required.');
 }finally{await context.close();await browser.close();await writeFile(join(reportDir,'results.json'),JSON.stringify({base,browser:selected,viewports:widths,quick:args.includes('--quick'),generatedAt:new Date().toISOString(),blockedNonReadRequests:blocked,results},null,2));console.log(`Report: ${join(reportDir,'results.json')}`);}

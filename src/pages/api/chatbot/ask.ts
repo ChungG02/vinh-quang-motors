@@ -1,9 +1,8 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import {
-  answerQuestion,
+  answerQuestionWithCache,
   beginConversationTurn,
-  cleanHistory,
   finishConversationTurn,
   json,
   originOf,
@@ -14,12 +13,12 @@ import {
   reservePublicBudget,
   initialIndexReady,
   resolveModel,
-  type VQChatbotEnv,
+  type VQAnswerCacheEnv,
   type ConversationTurnHandle,
 } from "@queries/chatbot";
 export const prerender = false;
 export const GET: APIRoute = async () => {
-  const e = env as unknown as VQChatbotEnv;
+  const e = env as unknown as VQAnswerCacheEnv;
   const configured =
     e.CHATBOT_ENABLED === "true" &&
     !!e.GEMINI_API_KEY &&
@@ -39,7 +38,7 @@ export const GET: APIRoute = async () => {
   });
 };
 export const POST: APIRoute = async ({ request }) => {
-  const e = env as unknown as VQChatbotEnv;
+  const e = env as unknown as VQAnswerCacheEnv;
   if (
     e.CHATBOT_ENABLED !== "true" ||
     !e.GEMINI_API_KEY ||
@@ -115,7 +114,7 @@ export const POST: APIRoute = async ({ request }) => {
         locale: "vi",
         question: redactText(q),
       });
-    const result = await answerQuestion(e, q, cleanHistory(data.history));
+    const result = await answerQuestionWithCache(e, q, data.history);
     if (turn)
       await finishConversationTurn(e.DB, turn, {
         status: "answered",
@@ -125,7 +124,9 @@ export const POST: APIRoute = async ({ request }) => {
         degraded: result.degraded,
         incomplete: result.incomplete,
       });
-    return json({ ...result, conversationId: id, saved: !!turn });
+    const response = json({ ...result, conversationId: id, saved: !!turn });
+    response.headers.set("X-Chatbot-Cache", result.cacheStatus);
+    return response;
   } catch (error) {
     if (turn)
       await finishConversationTurn(e.DB, turn, {

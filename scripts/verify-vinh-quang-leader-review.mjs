@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 const baseUrl = (process.argv[2] ?? "https://vinhquang.chungg02.workers.dev").replace(/\/$/, "");
 const chromePath = "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const profilePath = resolve(process.cwd(), ".tmp-chrome-leader-review");
+const profilePath = resolve(process.cwd(), ".cache/chrome-leader-review");
 const debugPort = 9337;
 
 if (!profilePath.startsWith(resolve(process.cwd()))) throw new Error("Chrome profile must stay inside the workspace");

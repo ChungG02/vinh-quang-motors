@@ -58,12 +58,6 @@ export const DEFAULT_SITE_LOCALE: SiteLocale =
 		? i18n.defaultLocale
 		: SITE_LOCALES[0];
 
-/**
- * Compatibility exports cho code cũ trong quá trình chuyển đổi.
- * Code request-aware mới nên dùng `resolveSiteLocale(Astro.currentLocale)`.
- */
-export const SITE_LANG = DEFAULT_SITE_LOCALE;
-
 /** Múi giờ hiển thị chung của site. Worker chạy theo UTC. */
 export const SITE_TIME_ZONE = "Asia/Ho_Chi_Minh";
 
@@ -90,12 +84,6 @@ export function getIntlLocale(locale: SiteLocale): string {
 export function getRssLanguage(locale: SiteLocale): string {
 	return LOCALE_CONFIG[locale].rssLanguage;
 }
-
-/** Compatibility export cho RSS mặc định. */
-export const RSS_LANGUAGE = getRssLanguage(DEFAULT_SITE_LOCALE);
-
-/** Compatibility export cho Intl locale mặc định. */
-export const SITE_LOCALE = getIntlLocale(DEFAULT_SITE_LOCALE);
 
 /** Định dạng ngày theo locale request và múi giờ của site. */
 export function formatDate(
