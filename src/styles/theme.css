@@ -223,6 +223,17 @@
   color: var(--vq-muted);
 }
 
+/* Task XI-03: Match the question archive's dark-hero breadcrumb palette.
+   Keep the shared Breadcrumbs component and light-background breadcrumbs unchanged. */
+.public-site-root
+  :is(.service-hero, .about-hero, .static-hero, .product-archive-intro)
+  .breadcrumbs {
+  --breadcrumbs-color: #aebcc7;
+  --breadcrumbs-current-color: #fff;
+  --breadcrumbs-link-hover-color: #fff;
+  --breadcrumbs-separator-color: #f05350;
+}
+
 .archive-intro {
   color: #fff;
   background: var(--vq-coal);

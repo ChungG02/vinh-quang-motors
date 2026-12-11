@@ -7,10 +7,11 @@ import ProductArchive from "@site/compositions/ProductArchive.astro";
 import { resolveSiteLocale } from "@site/config/locale";
 import { getSiteMessages } from "@site/config/messages";
 import {
-	collectionIndexHref,
-	entryHref,
-	termHref,
-	toTermLinks,
+  collectionIndexHref,
+  entryHref,
+  homeHref,
+  termHref,
+  toTermLinks,
 } from "@site/config/url-policy";
 
 const locale = resolveSiteLocale(Astro.currentLocale);
@@ -19,84 +20,94 @@ const cursor = Astro.url.searchParams.get("cursor") || undefined;
 const productsHref = collectionIndexHref("products", locale);
 
 const [listing, typeResult] = await Promise.all([
-	loadListing("products", {
-		locale,
-		status: "published",
-		orderBy: { created_at: "asc" },
-		limit: 20,
-		cursor,
-		includeTerms: ["type", "tag"],
-	}),
-	getTaxonomyTermsWithCacheHint("type", {
-		includeCounts: false,
-		locale,
-	}),
+  loadListing("products", {
+    locale,
+    status: "published",
+    orderBy: { created_at: "asc" },
+    limit: 20,
+    cursor,
+    includeTerms: ["type", "tag"],
+  }),
+  getTaxonomyTermsWithCacheHint("type", {
+    includeCounts: false,
+    locale,
+  }),
 ]);
 
 if (listing.error) {
-	console.error(`[products:${locale}] Failed to load listing:`, listing.error);
-	return new Response("Unable to load products", { status: 500 });
+  console.error(`[products:${locale}] Failed to load listing:`, listing.error);
+  return new Response("Unable to load products", { status: 500 });
 }
 
 if (Astro.cache?.enabled) {
-	Astro.cache.set(listing.cacheHint);
-	Astro.cache.set(typeResult.cacheHint);
+  Astro.cache.set(listing.cacheHint);
+  Astro.cache.set(typeResult.cacheHint);
 }
 
 const productCards = listing.entries.map((product) => {
-	const productData = product.data as typeof product.data & {
-		brand?: string | null;
-		origin?: string | null;
-	};
-	return toProductCardProps(product, {
-		href: entryHref("products", product, locale),
-		attributes: [
-			{ label: "Hãng", values: productData.brand ? [productData.brand] : [] },
-			{ label: "Xuất xứ", values: productData.origin ? [productData.origin] : [] },
-		],
-		types: toTermLinks(
-			"type",
-			listing.getTerms("type", product.data.id),
-			locale,
-		),
-		tags: toTermLinks(
-			"tag",
-			listing.getTerms("tag", product.data.id),
-			locale,
-		),
-	});
+  const productData = product.data as typeof product.data & {
+    brand?: string | null;
+    origin?: string | null;
+  };
+  return toProductCardProps(product, {
+    href: entryHref("products", product, locale),
+    attributes: [
+      { label: "Hãng", values: productData.brand ? [productData.brand] : [] },
+      {
+        label: "Xuất xứ",
+        values: productData.origin ? [productData.origin] : [],
+      },
+    ],
+    types: toTermLinks(
+      "type",
+      listing.getTerms("type", product.data.id),
+      locale,
+    ),
+    tags: toTermLinks("tag", listing.getTerms("tag", product.data.id), locale),
+  });
 });
 
 const typeLinks = typeResult.data.map((type) => ({
-	label: type.label,
-	href: termHref("type", type, locale),
+  label: type.label,
+  href: termHref("type", type, locale),
 }));
+
+const breadcrumbs = [
+  { label: messages.shell.home, href: homeHref(locale) },
+  { label: messages.products.title },
+];
 
 const firstPageHref = cursor ? productsHref : undefined;
 const nextPageHref = listing.nextCursor
-	? `${productsHref}?cursor=${encodeURIComponent(listing.nextCursor)}`
-	: undefined;
+  ? `${productsHref}?cursor=${encodeURIComponent(listing.nextCursor)}`
+  : undefined;
 ---
 
-<Base title={messages.products.title} description={messages.products.description}>
-	<ProductArchive
-		products={productCards}
-		types={typeLinks}
-		allHref={productsHref}
-		{firstPageHref}
-		{nextPageHref}
-		labels={{
-			eyebrow: messages.products.eyebrow,
-			title: messages.products.title,
-			summary: messages.products.description,
-			typesNavigation: messages.products.typesNavigation,
-			all: messages.products.all,
-			empty: messages.products.empty,
-			firstPage: messages.products.firstPage,
-			nextPage: messages.products.nextPage,
-			pagination: messages.products.pagination,
-			type: messages.products.type,
-			tags: messages.products.tags,
-		}}
-	/>
+<Base
+  title={messages.products.title}
+  description={messages.products.description}
+>
+  <ProductArchive
+    products={productCards}
+    {breadcrumbs}
+    breadcrumbLabel={messages.products.breadcrumbs}
+    types={typeLinks}
+    allHref={productsHref}
+    {firstPageHref}
+    {nextPageHref}
+    labels={{
+      // The Vietnamese archive heading reuses the existing localized automotive-parts label.
+      title:
+        locale === "vi" ? messages.products.eyebrow : messages.products.title,
+      summary: messages.products.description,
+      typesNavigation: messages.products.typesNavigation,
+      all: messages.products.all,
+      empty: messages.products.empty,
+      firstPage: messages.products.firstPage,
+      nextPage: messages.products.nextPage,
+      pagination: messages.products.pagination,
+      type: messages.products.type,
+      tags: messages.products.tags,
+    }}
+  />
 </Base>

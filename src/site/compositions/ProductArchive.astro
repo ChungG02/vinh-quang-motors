@@ -1,120 +1,236 @@
 ---
 import { ContentHeader } from "@components/content";
+import { Breadcrumbs, type BreadcrumbItemData } from "@components/navigation";
 import { ProductCard, type ProductCardDataProps } from "@components/product";
-import { Container, Grid, Scroller, Section, Stack } from "@structure";
+import { Container, Grid, Section, Stack } from "@structure";
 
 interface ArchiveLink {
-	label: string;
-	href: string;
+  label: string;
+  href: string;
+  current?: boolean;
 }
 
 interface Labels {
-	eyebrow: string;
-	title: string;
-	summary: string;
-	typesNavigation: string;
-	all: string;
-	empty: string;
-	firstPage: string;
-	nextPage: string;
-	pagination: string;
-	type: string;
-	tags: string;
+  title: string;
+  summary?: string;
+  typesNavigation: string;
+  all: string;
+  empty: string;
+  firstPage: string;
+  nextPage: string;
+  pagination: string;
+  type: string;
+  tags: string;
 }
 
 interface Props {
-	products?: readonly ProductCardDataProps[];
-	types?: readonly ArchiveLink[];
-	allHref: string;
-	firstPageHref?: string;
-	nextPageHref?: string;
-	labels: Labels;
+  products?: readonly ProductCardDataProps[];
+  breadcrumbs?: readonly BreadcrumbItemData[];
+  breadcrumbLabel?: string;
+  types?: readonly ArchiveLink[];
+  allHref: string;
+  allCurrent?: boolean;
+  firstPageHref?: string;
+  nextPageHref?: string;
+  labels: Labels;
 }
 
 const {
-	products = [],
-	types = [],
-	allHref,
-	firstPageHref,
-	nextPageHref,
-	labels,
+  products = [],
+  breadcrumbs = [],
+  breadcrumbLabel,
+  types = [],
+  allHref,
+  allCurrent = true,
+  firstPageHref,
+  nextPageHref,
+  labels,
 } = Astro.props;
 ---
 
-<Section space="md" class="archive-intro">
-	<Container width="wide">
-		<Stack gap="sm">
-			<p class="eyebrow">{labels.eyebrow}</p>
-			<ContentHeader title={labels.title} summary={labels.summary} />
-		</Stack>
-	</Container>
+<Section space="md" class="archive-intro product-archive-intro">
+  <Container width="wide">
+    <Stack gap="sm">
+      <Breadcrumbs label={breadcrumbLabel} items={breadcrumbs} />
+      <ContentHeader title={labels.title} summary={labels.summary} />
+    </Stack>
+  </Container>
 </Section>
 
-<nav class="archive-filter-bar" aria-label={labels.typesNavigation}>
-	<Container width="wide">
-		<Scroller gap="none" class="archive-filter-scroller">
-			<a class="archive-filter-link" href={allHref} aria-current="page">{labels.all}</a>
-			{
-				types.map((type) => (
-					<a class="archive-filter-link" href={type.href}>
-						{type.label}
-					</a>
-				))
-			}
-		</Scroller>
-	</Container>
-</nav>
+<Section space="lg" class="product-catalog">
+  <Container width="wide">
+    <div class="product-catalog__layout">
+      <aside class="product-catalog__sidebar">
+        <nav
+          class="archive-filter-bar product-catalog__filters"
+          aria-label={labels.typesNavigation}
+        >
+          <p class="product-catalog__filter-title" aria-hidden="true">
+            {labels.typesNavigation}
+          </p>
+          <div class="product-catalog__filter-list">
+            <a
+              class="archive-filter-link"
+              href={allHref}
+              aria-current={allCurrent ? "page" : undefined}>{labels.all}</a
+            >
+            {
+              types.map((type) => (
+                <a
+                  class="archive-filter-link"
+                  href={type.href}
+                  aria-current={type.current ? "page" : undefined}
+                >
+                  {type.label}
+                </a>
+              ))
+            }
+          </div>
+        </nav>
+      </aside>
+      <div class="product-catalog__results">
+        <Stack gap="lg">
+          {
+            products.length === 0 ? (
+              <p class="archive-empty">{labels.empty}</p>
+            ) : (
+              <Grid columns={3} gap="none" class="archive-grid">
+                {products.map((product) => (
+                  <ProductCard
+                    {...product}
+                    headingLevel={2}
+                    metaSections={["attributes", "types"]}
+                    metaShowLabels={false}
+                    typesLabel={labels.type}
+                    tagsLabel={labels.tags}
+                  />
+                ))}
+              </Grid>
+            )
+          }
 
-<Section space="lg">
-	<Container width="wide">
-		<Stack gap="lg">
-			{
-				products.length === 0 ? (
-					<p class="archive-empty">{labels.empty}</p>
-				) : (
-					<Grid columns={3} gap="none" class="archive-grid">
-						{products.map((product) => (
-							<ProductCard
-								{...product}
-								headingLevel={2}
-								metaSections={["attributes", "types"]}
-								metaShowLabels={false}
-								typesLabel={labels.type}
-								tagsLabel={labels.tags}
-							/>
-						))}
-					</Grid>
-				)
-			}
-
-			{
-				(firstPageHref || nextPageHref) && (
-					<nav class="archive-pagination" aria-label={labels.pagination}>
-						{firstPageHref ? <a href={firstPageHref}>{labels.firstPage}</a> : <span />}
-						{nextPageHref && <a href={nextPageHref}>{labels.nextPage}</a>}
-					</nav>
-				)
-			}
-		</Stack>
-	</Container>
+          {
+            (firstPageHref || nextPageHref) && (
+              <nav class="archive-pagination" aria-label={labels.pagination}>
+                {firstPageHref ? (
+                  <a href={firstPageHref}>{labels.firstPage}</a>
+                ) : (
+                  <span />
+                )}
+                {nextPageHref && <a href={nextPageHref}>{labels.nextPage}</a>}
+              </nav>
+            )
+          }
+        </Stack>
+      </div>
+    </div>
+  </Container>
 </Section>
 
 <style>
-	.archive-pagination {
-		display: flex;
-		justify-content: space-between;
-		gap: var(--spacing-4);
-		padding-top: var(--spacing-6);
-		border-top: 1px solid var(--color-border);
-	}
+  /* Site-specific catalog: filter precedes results in DOM and visual order.
+	   Sticky is bounded by the catalog, never overlaps the footer. */
+  .product-catalog__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    gap: clamp(1rem, 2.4vw, 2rem);
+    align-items: start;
+  }
+  .product-catalog__sidebar {
+    min-width: 0;
+    position: sticky;
+    top: calc(var(--nav-height, 4.5rem) + 1rem);
+    max-height: calc(100vh - var(--nav-height, 4.5rem) - 2rem);
+    max-height: calc(100dvh - var(--nav-height, 4.5rem) - 2rem);
+    overflow-y: auto;
+    padding: 4px;
+    margin: -4px;
+    scroll-padding-block: 0.5rem;
+  }
+  .product-catalog__results {
+    min-width: 0;
+  }
+  .product-catalog__filters {
+    background: #fff;
+    border: 1px solid var(--vq-line);
+  }
+  .product-catalog__filter-title {
+    margin: 0;
+    padding: 0.9rem 1rem;
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: #fff;
+    background: var(--vq-coal);
+  }
+  .product-catalog__filter-list {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .product-catalog__filters .archive-filter-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.7rem 1rem;
+    border: 0;
+    border-bottom: 1px solid var(--vq-line);
+    font-size: 0.76rem;
+    line-height: 1.5;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .product-catalog__filters .archive-filter-link:last-child {
+    border-bottom: 0;
+  }
+  .product-catalog__filters .archive-filter-link:not([aria-current]):hover {
+    background: var(--vq-soft);
+    color: var(--vq-red-dark);
+  }
+  .product-catalog__filters .archive-filter-link[aria-current="page"] {
+    background: var(--vq-red);
+    color: #fff;
+  }
+  @media (max-width: 75rem) {
+    /* Keep the compact horizontal filter for mobile/tablet and preserve
+		   full-width product cards. No persistent overlay over mobile CTAs. */
+    .product-catalog__layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .product-catalog__sidebar {
+      position: static;
+      max-height: none;
+      overflow: visible;
+      padding: 0;
+      margin: 0;
+    }
+    .product-catalog__filter-list {
+      flex-direction: row;
+      overflow-x: auto;
+      padding: 4px;
+      scroll-padding-inline: 0.5rem;
+    }
+    .product-catalog__filters .archive-filter-link {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      border-bottom: 0;
+      border-right: 1px solid var(--vq-line);
+    }
+  }
+  .archive-pagination {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--spacing-4);
+    padding-top: var(--spacing-6);
+    border-top: 1px solid var(--color-border);
+  }
 
-	.archive-pagination a {
-		color: var(--color-text);
-		font-weight: 600;
-		text-decoration: none;
-	}
+  .archive-pagination a {
+    color: var(--color-text);
+    font-weight: 600;
+    text-decoration: none;
+  }
 
-	.archive-pagination a:hover {
-		color: var(--color-brand);
-	}
+  .archive-pagination a:hover {
+    color: var(--color-brand);
+  }
 </style>

@@ -4,14 +4,15 @@ import Base from "@layouts/Base.astro";
 import { toProductCardProps } from "@components/product";
 import { loadListing } from "@queries/listing";
 import { loadTerm } from "@queries/term";
-import TaxonomyArchive from "@site/compositions/TaxonomyArchive.astro";
+import ProductArchive from "@site/compositions/ProductArchive.astro";
 import { resolveSiteLocale } from "@site/config/locale";
 import { getSiteMessages } from "@site/config/messages";
 import {
-	collectionIndexHref,
-	entryHref,
-	termHref,
-	toTermLinks,
+  collectionIndexHref,
+  entryHref,
+  homeHref,
+  termHref,
+  toTermLinks,
 } from "@site/config/url-policy";
 
 const locale = resolveSiteLocale(Astro.currentLocale);
@@ -21,14 +22,14 @@ const slug = decodeSlug(Astro.params.slug);
 if (!slug) return new Response(null, { status: 404 });
 
 const {
-	term,
-	error: termError,
-	cacheHint: termCacheHint,
+  term,
+  error: termError,
+  cacheHint: termCacheHint,
 } = await loadTerm("type", slug, { locale });
 
 if (termError) {
-	console.error(`[type:${locale}:${slug}] Failed to load term:`, termError);
-	return new Response("Unable to load product type", { status: 500 });
+  console.error(`[type:${locale}:${slug}] Failed to load term:`, termError);
+  return new Response("Unable to load product type", { status: 500 });
 }
 
 if (!term) return new Response(null, { status: 404 });
@@ -37,91 +38,110 @@ const cursor = Astro.url.searchParams.get("cursor") || undefined;
 const typeHref = termHref("type", term, locale);
 
 const [listing, typeResult] = await Promise.all([
-	loadListing("products", {
-		locale,
-		status: "published",
-		where: { type: term.slug },
-		orderBy: { created_at: "asc" },
-		limit: 20,
-		cursor,
-		includeTerms: ["type", "tag"],
-	}),
-	getTaxonomyTermsWithCacheHint("type", {
-		includeCounts: false,
-		locale,
-	}),
+  loadListing("products", {
+    locale,
+    status: "published",
+    where: { type: term.slug },
+    orderBy: { created_at: "asc" },
+    limit: 20,
+    cursor,
+    includeTerms: ["type", "tag"],
+  }),
+  getTaxonomyTermsWithCacheHint("type", {
+    includeCounts: false,
+    locale,
+  }),
 ]);
 
 if (listing.error) {
-	console.error(`[type:${locale}:${term.slug}] Failed to load products:`, listing.error);
-	return new Response("Unable to load product type", { status: 500 });
+  console.error(
+    `[type:${locale}:${term.slug}] Failed to load products:`,
+    listing.error,
+  );
+  return new Response("Unable to load product type", { status: 500 });
 }
 
 if (Astro.cache?.enabled) {
-	Astro.cache.set(termCacheHint);
-	Astro.cache.set(listing.cacheHint);
-	Astro.cache.set(typeResult.cacheHint);
+  Astro.cache.set(termCacheHint);
+  Astro.cache.set(listing.cacheHint);
+  Astro.cache.set(typeResult.cacheHint);
 }
 
-const productCards = listing.entries.map((product) =>
-	toProductCardProps(product, {
-		href: entryHref("products", product, locale),
-		types: toTermLinks(
-			"type",
-			listing.getTerms("type", product.data.id),
-			locale,
-		),
-		tags: toTermLinks(
-			"tag",
-			listing.getTerms("tag", product.data.id),
-			locale,
-		),
-	}),
-);
+const productCards = listing.entries.map((product) => {
+  const productData = product.data as typeof product.data & {
+    brand?: string | null;
+    origin?: string | null;
+  };
+  return toProductCardProps(product, {
+    href: entryHref("products", product, locale),
+    attributes: [
+      { label: "Hãng", values: productData.brand ? [productData.brand] : [] },
+      {
+        label: "Xuất xứ",
+        values: productData.origin ? [productData.origin] : [],
+      },
+    ],
+    types: toTermLinks(
+      "type",
+      listing.getTerms("type", product.data.id),
+      locale,
+    ),
+    tags: toTermLinks("tag", listing.getTerms("tag", product.data.id), locale),
+  });
+});
 
 const firstPageHref = cursor ? typeHref : undefined;
 const nextPageHref = listing.nextCursor
-	? `${typeHref}?cursor=${encodeURIComponent(listing.nextCursor)}`
-	: undefined;
+  ? `${typeHref}?cursor=${encodeURIComponent(listing.nextCursor)}`
+  : undefined;
 
-const sections = [
-	{
-		kind: "products" as const,
-		items: productCards,
-		pagination:
-			firstPageHref || nextPageHref
-				? {
-						ariaLabel: messages.taxonomy.type.pagination,
-						firstHref: firstPageHref,
-						nextHref: nextPageHref,
-					}
-				: undefined,
-	},
+const productsHref = collectionIndexHref("products", locale);
+const typeLinks = typeResult.data.map((type) => ({
+  label: type.label,
+  href: termHref("type", type, locale),
+  current: type.slug === term.slug,
+}));
+// Keep the current taxonomy accessible even if the terms list is temporarily incomplete.
+if (!typeLinks.some((type) => type.current)) {
+  typeLinks.push({ label: term.label, href: typeHref, current: true });
+}
+
+const breadcrumbs = [
+  { label: messages.shell.home, href: homeHref(locale) },
+  { label: messages.products.title, href: productsHref },
+  { label: term.label },
 ];
-
-const navigation = {
-	ariaLabel: messages.taxonomy.type.navigation,
-	allHref: collectionIndexHref("products", locale),
-	links: typeResult.data.map((type) => ({
-		label: type.label,
-		href: termHref("type", type, locale),
-		current: type.slug === term.slug,
-	})),
-};
+const count = productCards.length;
+const summary =
+  firstPageHref || nextPageHref
+    ? undefined
+    : `${count} ${count === 1 ? messages.taxonomy.type.itemSingular : messages.taxonomy.type.itemPlural}`;
 ---
 
 <Base
-	title={messages.taxonomy.type.title(term.label)}
-	description={messages.taxonomy.type.description(term.label)}
+  title={messages.taxonomy.type.title(term.label)}
+  description={messages.taxonomy.type.description(term.label)}
 >
-	<TaxonomyArchive
-		taxonomy="type"
-		label={term.label}
-		{sections}
-		{navigation}
-		emptyMessage={messages.taxonomy.type.empty}
-		labels={messages.taxonomy}
-		postLabels={messages.posts}
-		productLabels={messages.products}
-	/>
+  <ProductArchive
+    products={productCards}
+    {breadcrumbs}
+    breadcrumbLabel={messages.products.breadcrumbs}
+    types={typeLinks}
+    allHref={productsHref}
+    allCurrent={false}
+    {firstPageHref}
+    {nextPageHref}
+    labels={{
+      title: term.label,
+      summary,
+      typesNavigation: messages.taxonomy.type.navigation,
+      all: messages.taxonomy.all,
+      empty: messages.taxonomy.type.empty,
+      firstPage: messages.taxonomy.firstPage,
+      nextPage: messages.taxonomy.nextPage,
+      pagination: messages.taxonomy.type.pagination,
+      type: messages.products.type,
+      tags: messages.products.tags,
+    }}
+  />
 </Base>

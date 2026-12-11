@@ -52,7 +52,86 @@ async function testHome(width){
   await safe('ANIM-002',`orbit ${width}`,async()=>{await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));const orbit=page.locator('.brand-orbit');if(!await orbit.count()){report('ANIM-002',`orbit ${width}`,'FAIL','orbit missing');return;}const toggle=orbit.locator('[data-orbit-toggle]');await toggle.click();check('ANIM-002',`pause ${width}`,await toggle.getAttribute('aria-pressed')==='true'&&await orbit.locator('.brand-orbit__dial').evaluate(e=>getComputedStyle(e).animationPlayState==='paused'));
     const fit=await orbit.evaluate(root=>{const dial=root.querySelector('.brand-orbit__dial'),chips=[...root.querySelectorAll('.orbit-chip')];const animations=[...dial.getAnimations(),...chips.flatMap(c=>c.getAnimations())];if(animations.length<chips.length+1)return{ok:false,reason:'CSS animations missing'};const previous=animations.map(a=>a.currentTime);let overlap=0,outside=0,cropped=0;const box=root.getBoundingClientRect();for(let t=0;t<36000;t+=2250){animations.forEach(a=>a.currentTime=t);const rects=chips.map(c=>c.getBoundingClientRect());rects.forEach((a,i)=>{if(a.left<box.left-1||a.right>box.right+1||a.top<box.top-1||a.bottom>box.bottom+1)outside++;if(chips[i].scrollWidth>chips[i].clientWidth+2||chips[i].scrollHeight>chips[i].clientHeight+2)cropped++;for(let j=i+1;j<rects.length;j++){const b=rects[j];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)overlap++;}});}animations.forEach((a,i)=>a.currentTime=previous[i]);return{ok:!outside&&!overlap&&!cropped,overlap,outside,cropped,logos:chips.length};});check('ANIM-002',`16 orbit positions ${width}`,fit.ok,fit);const before=await orbit.locator('.brand-orbit__dial').evaluate(e=>getComputedStyle(e).transform);await page.waitForTimeout(250);check('ANIM-002',`paused transform stable ${width}`,before===await orbit.locator('.brand-orbit__dial').evaluate(e=>getComputedStyle(e).transform));await toggle.click();const runningBefore=await orbit.locator('.brand-orbit__dial').evaluate(e=>getComputedStyle(e).transform);await page.waitForTimeout(250);check('ANIM-002',`resume ${width}`,await toggle.getAttribute('aria-pressed')==='false'&&runningBefore!==await orbit.locator('.brand-orbit__dial').evaluate(e=>getComputedStyle(e).transform));await page.emulateMedia({reducedMotion:'reduce'});await page.waitForTimeout(150);check('ANIM-002',`reduced motion ${width}`,await toggle.isDisabled()&&await orbit.locator('.brand-orbit__dial').evaluate(e=>getComputedStyle(e).animationName==='none'));await shot(`orbit_reduced_${width}`);await page.emulateMedia({reducedMotion:'no-preference'});});
   if(width===1440||width===390)await safe('ANIM-003',`home gallery ${width}`,async()=>{const trigger=page.locator('[data-zoomable]').first();if(!await trigger.count()){report('ANIM-003',`home gallery ${width}`,'NOT_TESTED','no gallery data');return;}await trigger.click();const dialog=page.locator('#home-lightbox[open]');check('ANIM-003',`modal open ${width}`,await dialog.isVisible());const next=dialog.locator('[data-home-next]');if(await next.isVisible()){const old=await dialog.locator('.lightbox-caption').innerText();await next.click();check('ANIM-003',`gallery next ${width}`,old!==await dialog.locator('.lightbox-caption').innerText());await page.keyboard.press('ArrowLeft');check('ANIM-003',`gallery previous keyboard ${width}`,old===await dialog.locator('.lightbox-caption').innerText());}await shot(`home_gallery_${width}`);await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});check('ANIM-003',`escape/focus/scroll ${width}`,await trigger.evaluate(e=>document.activeElement===e&&document.body.style.overflow!=='hidden'));});
-  await safe('ANIM-003',`menu ${width}`,async()=>{await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));const toggle=page.locator('[data-menu-toggle]');if(width<=1200){await toggle.click();const panel=page.locator('[data-menu-panel]');check('RESP-001',`mobile menu ${width}`,await panel.isVisible()&&await toggle.getAttribute('aria-expanded')==='true');check('ANIM-003',`modal initial focus ${width}`,await panel.locator('[data-menu-close]').evaluate(e=>document.activeElement===e));const sub=panel.locator('[data-mobile-submenu-toggle]').first();if(await sub.count()){await sub.click();check('ANIM-003',`submenu expand ${width}`,await sub.getAttribute('aria-expanded')==='true');await sub.click();check('ANIM-003',`submenu collapse ${width}`,await sub.getAttribute('aria-expanded')==='false');}for(let i=0;i<25;i++)await page.keyboard.press('Tab');check('TECH-001',`menu keyboard focus confined ${width}`,await panel.evaluate(e=>e.contains(document.activeElement)));await shot(`mobile_menu_${width}`);await page.keyboard.press('Escape');check('ANIM-003',`menu restored ${width}`,await toggle.evaluate(e=>e.getAttribute('aria-expanded')==='false'&&document.activeElement===e&&document.body.style.overflow!=='hidden'));}else{const item=page.locator('.desktop-nav__item.has-children').first();if(!await item.count()){report('ANIM-003',`desktop submenu ${width}`,'NOT_TESTED','no submenu');return;}const link=item.locator('.desktop-nav__link');await link.hover();const menu=item.locator('.desktop-nav__children');check('ANIM-003',`hover submenu ${width}`,await menu.isVisible()&&await link.getAttribute('aria-expanded')==='true');await link.focus();await page.keyboard.press('Escape');check('ANIM-003',`Escape desktop submenu ${width}`,!await menu.isVisible());await page.mouse.move(0,0);await page.locator('.site-brand').focus();}});
+  await safe('ANIM-003', `menu ${width}`, async () => {
+    await page.evaluate(() => window.scrollTo({top:0,behavior:'instant'}));
+    const toggle = page.locator('[data-menu-toggle]');
+    const before = page.url();
+    const pathOf = (value) => new URL(value, base).pathname.replace(/\/+$/, '') || '/';
+    const mobile = width <= 1200;
+    let parentLink, sub, menu;
+    if (mobile) {
+      await toggle.click();
+      const panel = page.locator('[data-menu-panel]');
+      check('RESP-001', `mobile menu ${width}`, await panel.isVisible() && await toggle.getAttribute('aria-expanded') === 'true');
+      check('ANIM-003', `modal initial focus ${width}`, await panel.locator('[data-menu-close]').evaluate(e=>document.activeElement===e));
+      const homeLinks = await panel.locator('nav .mobile-main-link').evaluateAll(nodes => nodes.map(a=>a.href));
+      check('XI-02', `no duplicate home links ${width}`, homeLinks.filter(url=>new URL(url).origin===base && pathOf(url)==='/').length === 1);
+      parentLink = panel.locator('.mobile-item__row .mobile-main-link').filter({hasText:/^\s*Dịch vụ\s*$/i}).first();
+      const row = parentLink.locator('..');
+      sub = row.locator('[data-mobile-submenu-toggle]');
+      if (!await sub.count()) throw new Error('Service mobile disclosure missing');
+      menu = panel.locator('#'+await sub.getAttribute('aria-controls'));
+      check('ANIM-003', `initial submenu closed ${width}`, await sub.getAttribute('aria-expanded')==='false' && !(await menu.isVisible()));
+      const size = await sub.boundingBox();
+      check('XI-01', `mobile disclosure target ${width}`, !!size && size.width>=44 && size.height>=44);
+      await sub.click();
+      check('ANIM-003', `submenu expand ${width}`, await sub.getAttribute('aria-expanded')==='true' && await menu.isVisible());
+      check('XI-01', `mobile arrow does not navigate ${width}`, page.url()===before && await panel.isVisible());
+      check('XI-01', `mobile six service links ${width}`, await menu.locator('a.mobile-child').count()===6);
+      await sub.click();
+      check('ANIM-003', `submenu collapse ${width}`, await sub.getAttribute('aria-expanded')==='false' && !(await menu.isVisible()));
+      await sub.focus();
+      await page.keyboard.press('Enter');
+      check('XI-01', `keyboard Enter ${width}`, await sub.getAttribute('aria-expanded')==='true' && await menu.isVisible());
+      await page.keyboard.press('Space');
+      check('XI-01', `keyboard Space ${width}`, await sub.getAttribute('aria-expanded')==='false' && !(await menu.isVisible()));
+      for(let i=0;i<25;i++) await page.keyboard.press('Tab');
+      check('TECH-001', `menu keyboard focus confined ${width}`, await panel.evaluate(e=>e.contains(document.activeElement)));
+      await shot(`mobile_menu_${width}`);
+      await page.keyboard.press('Escape');
+      check('ANIM-003', `menu restored ${width}`, await toggle.evaluate(e=>e.getAttribute('aria-expanded')==='false'&&document.activeElement===e&&document.body.style.overflow!=='hidden'));
+      await toggle.click();
+      check('XI-01', `reopen resets submenu ${width}`, await sub.getAttribute('aria-expanded')==='false' && !(await menu.isVisible()));
+    } else {
+      // Desktop is deliberately the pre-XI implementation, not a split button.
+      const item = page.locator('.desktop-nav__item.has-children').first();
+      if (!await item.count()) { report('ANIM-003', `desktop submenu ${width}`, 'NOT_TESTED', 'no submenu'); return; }
+      parentLink = item.locator('.desktop-nav__link');
+      menu = item.locator('.desktop-nav__children');
+      check('XI-01', `original desktop markup ${width}`, await item.locator('[data-desktop-submenu-toggle]').count()===0 && await parentLink.locator('span[aria-hidden="true"]').count()===1);
+      await parentLink.hover();
+      check('ANIM-003', `hover submenu ${width}`, await menu.isVisible() && await parentLink.getAttribute('aria-expanded')==='true');
+      await parentLink.focus();
+      await page.keyboard.press('Escape');
+      check('ANIM-003', `Escape desktop submenu ${width}`, !await menu.isVisible());
+      await page.mouse.move(0,0);
+      await page.locator('.site-brand').focus();
+    }
+    const desktopService = page.locator('.desktop-nav__item.has-children').filter({has:page.locator('.desktop-nav__link').filter({hasText:/^\s*Dịch vụ(?:\s*▾)?\s*$/i})}).first();
+    const mobileService = page.locator('.mobile-item').filter({has:page.locator('.mobile-main-link').filter({hasText:/^\s*Dịch vụ\s*$/i})}).first();
+    const desktopChildren = await desktopService.locator('.desktop-nav__children a').evaluateAll(nodes=>nodes.map(a=>a.href));
+    const mobileChildren = await mobileService.locator('.mobile-submenu a').evaluateAll(nodes=>nodes.map(a=>a.href));
+    check('CMS-002', `same ordered CMS service URLs ${width}`, desktopChildren.length===6 && JSON.stringify(desktopChildren)===JSON.stringify(mobileChildren));
+    const href = await parentLink.getAttribute('href');
+    const controls = await (mobile ? sub : parentLink).getAttribute('aria-controls');
+    check('CMS-002', `service parent remains a distinct CMS link ${width}`, !!href && new URL(href,base).origin===base && pathOf(href)==='/pages/dich-vu' && await parentLink.evaluate(e=>e.tagName==='A') && (!mobile || await sub.evaluate(e=>e.tagName==='BUTTON')) && !!controls && await menu.getAttribute('id')===controls);
+    if (width===390 || width===1440) {
+      await Promise.all([page.waitForURL(url=>pathOf(url.href)==='/pages/dich-vu'), parentLink.click()]);
+      check('XI-01', `parent click opens service overview ${width}`, new URL(page.url()).origin===base && pathOf(page.url())==='/pages/dich-vu');
+      await go('/');
+      const child = mobile ? mobileService.locator('.mobile-submenu a').first() : desktopService.locator('.desktop-nav__children a').first();
+      if (mobile) { await toggle.click(); await sub.click(); }
+      else await desktopService.locator('.desktop-nav__link').hover();
+      const childHref = await child.getAttribute('href');
+      if (!childHref || new URL(childHref,base).origin!==base) throw new Error('Expected internal service child URL');
+      const childPath = pathOf(childHref);
+      await Promise.all([page.waitForURL(url=>url.origin===base && pathOf(url.href)===childPath), child.click()]);
+      check('XI-01', `child click opens service detail ${width}`, new URL(page.url()).origin===base && pathOf(page.url())===childPath);
+      await go('/');
+    } else if (mobile) {
+      await page.keyboard.press('Escape');
+    }
+  });
 }
 async function inspect(path,width,response){
   const layout=await page.evaluate(()=>{
