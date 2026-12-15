@@ -221,7 +221,7 @@ function firstColumnLabels(content: readonly PortableTextBlock[] | undefined): s
 }
 
 const sourceBrands = firstColumnLabels(brandReference?.content);
-const preferredBrands = ["Toyota", "Honda", "Ford", "Nissan", "Kia", "Suzuki", "Isuzu", "Mitsubishi"];
+const preferredBrands = ["Nissan", "Hyundai", "Mitsubishi", "Mazda", "Isuzu", "Suzuki", "Kia", "Honda", "Ford", "Toyota"];
 const brands = preferredBrands
 	.map((preferred) => sourceBrands.find((brand) => brand.localeCompare(preferred, "vi", { sensitivity: "base" }) === 0))
 	.filter((brand): brand is string => Boolean(brand));

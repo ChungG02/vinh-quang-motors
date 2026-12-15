@@ -131,12 +131,10 @@ const {
   home,
   servicePage,
   homeLayout = [],
-  siteLogoUrl,
   about,
   process,
   questionsPage,
   appointment,
-  contact,
   featuredPages = [],
   brands = [],
   galleryItems = [],
@@ -231,10 +229,9 @@ const gallerySection = sectionConfig("gallery", 4);
 const aboutSection = sectionConfig("about", 5);
 const questionsSection = sectionConfig("questions", 6);
 const newsSection = sectionConfig("news", 7);
-const ctaSection = sectionConfig("cta", 8);
 // Keep the complete CMS process in sync with the detailed process page.
 const journeySteps = availableJourneySteps;
-const orbitBrands = [...new Set(brands)].slice(0, 8);
+const orbitBrands = [...new Set(brands)].slice(0, 10);
 const sectionStyle = (section: { order: number }) => `order:${section.order}`;
 const heroImage =
   heroSection.image ?? galleryItems[0]?.image ?? about?.featuredImage;
@@ -250,6 +247,8 @@ const iconSlugs: Record<string, string> = {
   Suzuki: "suzuki",
   Isuzu: "isuzu",
   Mitsubishi: "mitsubishi",
+  Mazda: "mazda",
+  Hyundai: "hyundai",
 };
 ---
 
@@ -265,7 +264,7 @@ const iconSlugs: Record<string, string> = {
     <div class="hero-motif" aria-hidden="true"></div>
     <Container width="wide" class="hero-container">
       <div class="hero-copy">
-        <p class="home-eyebrow home-eyebrow--light" {...home?.titleEdit ?? {}}>
+        <p class="home-eyebrow" {...home?.titleEdit ?? {}}>
           {heroSection.eyebrow ?? home?.title ?? siteTitle}
         </p>
         <h1>
@@ -277,6 +276,15 @@ const iconSlugs: Record<string, string> = {
         <p class="hero-summary" {...home?.excerptEdit ?? {}}>
           {heroSection.summary ?? home?.excerpt ?? siteTagline}
         </p>
+        {contactInfo.address && (
+          <address class="hero-address">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z" />
+              <circle cx="12" cy="10" r="2.5" />
+            </svg>
+            <span>{contactInfo.address}</span>
+          </address>
+        )}
         <div class="hero-buttons">
           {
             (heroSection.primary_url || appointment) && (
@@ -315,30 +323,30 @@ const iconSlugs: Record<string, string> = {
               {orbitBrands.map((brand, index) => (
                 <span
                   class="orbit-slot"
-                  style={`left:${50 + 50 * Math.sin((index * 2 * Math.PI) / orbitBrands.length)}%;top:${50 - 50 * Math.cos((index * 2 * Math.PI) / orbitBrands.length)}%`}
+                  style={`left:${50 + 50 * Math.sin((index * 2 * Math.PI) / orbitBrands.length + 0.12)}%;top:${50 - 50 * Math.cos((index * 2 * Math.PI) / orbitBrands.length + 0.12)}%`}
                 >
                   <span class="orbit-chip">
                     {iconSlugs[brand] && (
                       <img
                         class="orbit-brand-icon"
-                        src={`https://cdn.jsdelivr.net/npm/simple-icons@15.16.0/icons/${iconSlugs[brand]}.svg`}
+                        src={`/images/brand-orbit/${iconSlugs[brand]}.png`}
                         alt=""
-                        loading="lazy"
+                        width="100"
+                        height="100"
                       />
                     )}
-                    <span class="orbit-name">{brand.toUpperCase()}</span>
+                    <span class:list={["orbit-name", { "orbit-name--fallback": iconSlugs[brand] }]}>{brand.toUpperCase()}</span>
                   </span>
                 </span>
               ))}
             </div>
             <div class="brand-orbit__center">
-              <>
-                <img
-                  src={siteLogoUrl || "/logo-vinh-quang.png"}
-                  alt={siteTitle}
-                />
-                <span>{siteTagline}</span>
-              </>
+              <img
+                src="/images/brand-orbit/vinhquang.png"
+                alt={siteTitle}
+                width="200"
+                height="200"
+              />
             </div>
             <button
               class="orbit-control"
@@ -855,52 +863,7 @@ const iconSlugs: Record<string, string> = {
     )
   }
 
-  {
-    appointment && ctaSection.enabled && (
-      <section class="home-section cta-band" style={sectionStyle(ctaSection)}>
-        <Container width="wide" class="cta-grid">
-          <div>
-            <>
-              <div class="cta-eyebrow">
-                {ctaSection.eyebrow ?? "SẴN SÀNG HỖ TRỢ"}
-              </div>
-              <h2>{ctaSection.title ?? appointment.title}</h2>
-              <p>{ctaSection.summary ?? appointment.excerpt}</p>
-              <div class="cta-actions">
-                <a
-                  class="home-button home-button--light"
-                  href={ctaSection.primary_url ?? appointment.href}
-                >
-                  {ctaSection.primary_label ?? appointment.title}
-                  <span aria-hidden="true">↗</span>
-                </a>
-                {(ctaSection.secondary_url || contact) && (
-                  <a
-                    class="home-button home-button--ghost"
-                    href={ctaSection.secondary_url ?? contact!.href}
-                  >
-                    {ctaSection.secondary_label ?? contact?.title}
-                    <span aria-hidden="true">↗</span>
-                  </a>
-                )}
-              </div>
-            </>
-          </div>
-          <div>
-            {contactInfo.phone && (
-              <>
-                <div class="cta-eyebrow">HOTLINE</div>
-                <a class="cta-call" href={contactInfo.telHref ?? "#"}>
-                  {contactInfo.phone}
-                </a>
-              </>
-            )}
-            {contactInfo.address && <p>{contactInfo.address}</p>}
-          </div>
-        </Container>
-      </section>
-    )
-  }
+
 </div>
 
 <dialog class="home-lightbox" id="home-lightbox" aria-label="Xem ảnh">
@@ -1056,21 +1019,13 @@ const iconSlugs: Record<string, string> = {
     color: #fff;
     background: #293945;
   }
-  .home-button--light {
-    color: var(--vq-coal);
-    background: #fff;
-  }
-  .home-button--light:hover {
-    color: var(--vq-coal);
-    background: #f0f0f0;
-  }
   .hero {
     position: relative;
     min-height: 548px;
     overflow: hidden;
     isolation: isolate;
-    color: #fff;
-    background: var(--vq-coal);
+    color: #1c252b;
+    background: #f4e7d8;
   }
   .hero-container {
     position: relative;
@@ -1086,29 +1041,21 @@ const iconSlugs: Record<string, string> = {
     inset: 0;
     z-index: 1;
     overflow: hidden;
-    opacity: 0.48;
-    background: linear-gradient(130deg, #26313d, #17212b);
+    opacity: 0.65;
+    background: #f4e7d8;
   }
   .hero-media :global(img) {
     width: 100%;
     height: 100%;
     object-fit: cover;
     object-position: center;
-    filter: saturate(0.82) contrast(1.03);
+    filter: saturate(0.65) blur(2px);
   }
   .hero-motif {
     position: absolute;
     inset: 0;
     z-index: 2;
-    background:
-      linear-gradient(
-        90deg,
-        #101820fa 0%,
-        #111922eb 35%,
-        #111922b0 68%,
-        #111922a6 100%
-      ),
-      linear-gradient(0deg, #111922cd, transparent 70%);
+    background: linear-gradient(90deg, #f7efe3f5 0%, #f4e7d8e8 40%, #edddcbd1 100%);
   }
   .hero-copy {
     position: relative;
@@ -1124,211 +1071,60 @@ const iconSlugs: Record<string, string> = {
     letter-spacing: -0.055em;
   }
   .hero h1 .accent {
-    color: #ef4746;
+    color: var(--vq-red);
   }
   .hero-summary {
     max-width: 520px;
     margin: 0 0 25px;
-    color: #e4e9ec;
+    color: #39434a;
     font-size: 14px;
     line-height: 1.9;
+  }
+  .hero-address {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    max-width: 520px;
+    margin: 0 0 25px;
+    color: #253039;
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 1.7;
+  }
+  .hero-address svg {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 24px;
+    color: var(--vq-red);
   }
   .hero-buttons {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
   }
+  .hero .home-button--ghost {
+    color: #253039;
+    border-color: #667078;
+    background: #ffffff40;
+  }
+  .hero .home-button--ghost:hover,
+  .hero .home-button--ghost:focus-visible {
+    color: #1c252b;
+    background: #fff;
+    border-color: #253039;
+  }
   .hero-scroll-cue {
     position: absolute;
     bottom: 18px;
     left: var(--container-gutter);
     z-index: 5;
-    color: #d6dfe4;
+    color: #39434a;
     font-size: 10px;
     font-weight: 800;
     letter-spacing: 0.13em;
     text-decoration: none;
     text-transform: uppercase;
-  }
-  .brand-orbit {
-    position: relative;
-    z-index: 5;
-    width: min(100%, 452px);
-    aspect-ratio: 1;
-    align-self: center;
-    justify-self: center;
-    margin: 25px auto 34px;
-    isolation: isolate;
-    user-select: none;
-  }
-  .brand-orbit::before {
-    content: "";
-    position: absolute;
-    inset: 8%;
-    border: 1px dashed #ffffff36;
-    border-radius: 50%;
-    box-shadow:
-      0 0 0 30px #ffffff04,
-      0 0 45px #9e19151a;
-    pointer-events: none;
-  }
-  .brand-orbit::after {
-    content: "";
-    position: absolute;
-    inset: 29%;
-    z-index: -1;
-    border-radius: 50%;
-    background: radial-gradient(
-      circle,
-      #d42e304d 0%,
-      #d42e3019 47%,
-      transparent 76%
-    );
-    filter: blur(15px);
-    pointer-events: none;
-  }
-  .brand-orbit__center {
-    position: absolute;
-    inset: 30%;
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    gap: 7px;
-    padding: 10px;
-    background: #fff;
-    border-radius: 50%;
-    box-shadow:
-      0 0 0 11px #ffffff15,
-      0 19px 44px #0009;
-  }
-  .brand-orbit__center img {
-    width: 90%;
-    height: auto;
-    display: block;
-    object-fit: contain;
-  }
-  .brand-orbit__center span {
-    color: #56606a;
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-align: center;
-    text-transform: uppercase;
-  }
-  .brand-orbit__dial {
-    position: absolute;
-    inset: 8%;
-    z-index: 2;
-    border: 1px solid #ffffff80;
-    border-radius: 50%;
-    animation: vq-orbit-spin 36s linear infinite;
-  }
-  .brand-orbit__dial::after {
-    content: "";
-    position: absolute;
-    top: -5px;
-    left: calc(50% - 5px);
-    width: 10px;
-    height: 10px;
-    background: #e6383d;
-    border-radius: 50%;
-    box-shadow:
-      0 0 0 5px #e6383d3d,
-      0 0 20px #ff5555;
-  }
-  .orbit-slot {
-    position: absolute;
-    width: 89px;
-    height: 67px;
-    display: grid;
-    place-items: center;
-    transform: translate(-50%, -50%);
-  }
-  .orbit-slot:nth-child(1) {
-    left: 50%;
-    top: 0;
-  }
-  .orbit-slot:nth-child(2) {
-    left: 85.36%;
-    top: 14.64%;
-  }
-  .orbit-slot:nth-child(3) {
-    left: 100%;
-    top: 50%;
-  }
-  .orbit-slot:nth-child(4) {
-    left: 85.36%;
-    top: 85.36%;
-  }
-  .orbit-slot:nth-child(5) {
-    left: 50%;
-    top: 100%;
-  }
-  .orbit-slot:nth-child(6) {
-    left: 14.64%;
-    top: 85.36%;
-  }
-  .orbit-slot:nth-child(7) {
-    left: 0;
-    top: 50%;
-  }
-  .orbit-slot:nth-child(8) {
-    left: 14.64%;
-    top: 14.64%;
-  }
-  .orbit-chip {
-    width: 90px;
-    height: 64px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    gap: 3px;
-    background: #fff;
-    border: 1px solid #e9edf0;
-    border-radius: 13px;
-    box-shadow: 0 8px 24px #060d1475;
-    line-height: 1;
-    animation: vq-orbit-counter 36s linear infinite;
-  }
-  .orbit-chip img {
-    width: auto;
-    height: 24px;
-    max-width: 60px;
-    object-fit: contain;
-  }
-  .orbit-name {
-    color: #243039;
-    font-size: 9px;
-    font-weight: 900;
-    line-height: 1;
-    letter-spacing: 0.035em;
-    white-space: nowrap;
-  }
-  .orbit-control {
-    position: absolute;
-    bottom: -32px;
-    left: 50%;
-    z-index: 6;
-    padding: 5px 13px;
-    color: #fff;
-    background: #111922c7;
-    border: 1px solid #ffffff5b;
-    border-radius: 99px;
-    font-size: 10px;
-    white-space: nowrap;
-    transform: translateX(-50%);
-  }
-  .orbit-control:hover,
-  .orbit-control:focus-visible {
-    color: #161e25;
-    background: #fff;
-  }
-  .brand-orbit.is-paused .brand-orbit__dial,
-  .brand-orbit.is-paused .orbit-chip {
-    animation-play-state: paused;
   }
   @keyframes vq-orbit-spin {
     to {
@@ -1956,46 +1752,6 @@ const iconSlugs: Record<string, string> = {
     font-weight: 800;
     text-decoration: none;
   }
-  .cta-band {
-    color: #fff;
-    background: var(--vq-red);
-  }
-  .cta-grid {
-    display: grid;
-    grid-template-columns: 1.2fr 0.8fr;
-    align-items: center;
-    gap: 35px;
-  }
-  .cta-band h2 {
-    margin: 10px 0 17px;
-    font-size: clamp(29px, 3.25vw, 45px);
-    font-weight: 900;
-    line-height: 1.13;
-  }
-  .cta-band p {
-    color: #ffdfdf;
-    font-size: 13px;
-  }
-  .cta-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .cta-call {
-    display: block;
-    margin: 13px 0;
-    color: #fff;
-    font-size: 26px;
-    font-weight: 900;
-    letter-spacing: -0.05em;
-    text-decoration: none;
-  }
-  .cta-eyebrow {
-    color: #fff9;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.17em;
-  }
   .home-lightbox {
     position: fixed;
     inset: 0;
@@ -2036,18 +1792,7 @@ const iconSlugs: Record<string, string> = {
     .hero-container {
       grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
     }
-    .brand-orbit {
-      width: min(100%, 375px);
-    }
-    .orbit-slot {
-      width: 80px;
-      height: 57px;
-    }
-    .orbit-chip {
-      width: 80px;
-      height: 58px;
-    }
-    .proof {
+          .proof {
       padding: 14px;
     }
     .proof strong {
@@ -2087,13 +1832,9 @@ const iconSlugs: Record<string, string> = {
       font-size: clamp(37px, 6.2vw, 55px);
     }
     .hero-motif {
-      background: linear-gradient(105deg, #111922f6, #111922d9);
+      background: linear-gradient(105deg, #f7efe3f5, #edddcbe6);
     }
-    .brand-orbit {
-      width: min(100%, 430px);
-      margin: 30px auto 18px;
-    }
-    .hero-scroll-cue {
+      .hero-scroll-cue {
       display: none;
     }
     .proof-flex {
@@ -2135,11 +1876,7 @@ const iconSlugs: Record<string, string> = {
     }
     .about-split,
     .search-layout,
-    .cta-grid {
-      grid-template-columns: 1fr;
-      gap: 32px;
-    }
-    .photo-frame.tall {
+      .photo-frame.tall {
       height: 335px;
     }
     .article-grid {
@@ -2186,37 +1923,7 @@ const iconSlugs: Record<string, string> = {
     .hero-buttons .home-button {
       width: 100%;
     }
-    .brand-orbit {
-      width: min(81vw, 325px);
-      margin: 28px auto 20px;
-    }
-    .brand-orbit__center {
-      inset: 29%;
-      padding: 7px;
-    }
-    .brand-orbit__center span {
-      font-size: 6px;
-    }
-    .orbit-slot {
-      width: 63px;
-      height: 47px;
-    }
-    .orbit-chip {
-      width: 63px;
-      height: 45px;
-      border-radius: 8px;
-    }
-    .orbit-chip img {
-      height: 16px;
-      max-width: 45px;
-    }
-    .orbit-name {
-      font-size: 7px;
-    }
-    .orbit-control {
-      bottom: -34px;
-    }
-    .proof-flex {
+                    .proof-flex {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .proof {
@@ -2364,19 +2071,9 @@ const iconSlugs: Record<string, string> = {
     .article-thumb {
       height: 210px;
     }
-    .cta-band h2 {
-      font-size: 29px;
-    }
-    .cta-call {
-      font-size: 21px;
-    }
-  }
+      }
   @media (prefers-reduced-motion: reduce) {
-    .brand-orbit__dial,
-    .orbit-chip {
-      animation: none !important;
-    }
-    .journey-car,
+      .journey-car,
     .journey-line-fill,
     .journey-step,
     .journey-stop {
@@ -2492,62 +2189,6 @@ const iconSlugs: Record<string, string> = {
   .vq-home > [hidden] {
     display: none !important;
   }
-  .brand-orbit {
-    width: min(100%, 452px);
-    min-width: 0;
-  }
-  .brand-orbit::before,
-  .brand-orbit__dial {
-    inset: 11%;
-  }
-  .orbit-slot {
-    width: 24%;
-    height: auto;
-    aspect-ratio: 90/64;
-  }
-  .orbit-chip {
-    width: 100%;
-    height: 100%;
-    min-width: 0;
-    padding: 3px;
-    border-radius: clamp(6px, 1vw, 13px);
-  }
-  .orbit-chip img {
-    width: auto;
-    height: 40%;
-    max-width: 70%;
-    object-fit: contain;
-  }
-  .orbit-chip img[hidden] {
-    display: none !important;
-  }
-  .orbit-name {
-    max-width: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-align: center;
-    font-size: clamp(6px, 1.3vw, 9px);
-    line-height: 1.1;
-  }
-  .brand-orbit__center {
-    inset: 30%;
-    min-width: 0;
-    overflow: hidden;
-  }
-  .brand-orbit__center span {
-    max-width: 100%;
-    overflow-wrap: anywhere;
-  }
-  .orbit-control {
-    max-width: 100%;
-    white-space: normal;
-    min-height: 32px;
-    bottom: -38px;
-  }
-  .orbit-control:disabled {
-    cursor: default;
-    opacity: 0.9;
-  }
   .journey-route {
     margin-left: var(--journey-track-start, 10%);
     margin-right: var(--journey-track-end, 10%);
@@ -2565,11 +2206,6 @@ const iconSlugs: Record<string, string> = {
     overflow-wrap: anywhere;
   }
   .home-button,
-  .cta-call {
-    max-width: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
   .home-button:active {
     transform: none;
   }
@@ -2640,11 +2276,6 @@ const iconSlugs: Record<string, string> = {
   .home-lightbox [hidden] {
     display: none !important;
   }
-  @media (max-width: 70rem) {
-    .brand-orbit {
-      width: min(100%, 375px);
-    }
-  }
   @media (max-width: 56.25rem) {
     .vq-journey {
       padding: 8px 0 4px;
@@ -2698,15 +2329,7 @@ const iconSlugs: Record<string, string> = {
     }
   }
   @media (max-width: 37.5rem) {
-    .brand-orbit {
-      width: min(100%, 325px);
-      margin-bottom: 38px;
-    }
-    .orbit-control {
-      bottom: -36px;
-      font-size: 0.68rem;
-    }
-    .hero-scroll-cue {
+        .hero-scroll-cue {
       bottom: 12px;
     }
     .home-lightbox {
@@ -2722,11 +2345,7 @@ const iconSlugs: Record<string, string> = {
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .brand-orbit__dial,
-    .orbit-chip {
-      animation: none !important;
-    }
-    .journey-step,
+      .journey-step,
     .journey-stop,
     .journey-car,
     .journey-line-fill,
@@ -2734,6 +2353,121 @@ const iconSlugs: Record<string, string> = {
     .service-card,
     .gallery .photo-frame :global(img) {
       transition: none !important;
+    }
+  }
+
+  /* Original Vinh Quang artwork: floating logos with an upright counter-rotation. */
+  .brand-orbit {
+    position: relative;
+    z-index: 5;
+    width: min(100%, 452px);
+    min-width: 0;
+    aspect-ratio: 1;
+    align-self: center;
+    justify-self: center;
+    margin: 25px auto 42px;
+    isolation: isolate;
+    user-select: none;
+  }
+  .brand-orbit__center {
+    position: absolute;
+    inset: 26%;
+    display: grid;
+    place-items: center;
+  }
+  .brand-orbit__center img {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+  .brand-orbit__dial {
+    position: absolute;
+    inset: 11%;
+    animation: vq-orbit-spin 48s linear infinite;
+  }
+  .orbit-slot {
+    position: absolute;
+    width: 21%;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    transform: translate(-50%, -50%);
+  }
+  .orbit-chip {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    animation: vq-orbit-counter 48s linear infinite;
+  }
+  .orbit-brand-icon {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .orbit-brand-icon[hidden],
+  .orbit-name--fallback {
+    display: none;
+  }
+  .orbit-brand-icon[hidden] + .orbit-name--fallback {
+    display: block;
+  }
+  .orbit-name {
+    max-width: 100%;
+    color: #253039;
+    font-size: clamp(7px, 1.3vw, 11px);
+    font-weight: 800;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .orbit-control {
+    position: absolute;
+    bottom: -38px;
+    left: 50%;
+    z-index: 6;
+    max-width: 100%;
+    min-height: 32px;
+    padding: 5px 13px;
+    color: #39434a;
+    background: #ffffff80;
+    border: 1px solid #9e958a;
+    border-radius: 99px;
+    font-size: 10px;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .orbit-control:hover,
+  .orbit-control:focus-visible {
+    color: #161e25;
+    background: #fff;
+  }
+  .orbit-control:disabled {
+    cursor: default;
+    opacity: 0.9;
+  }
+  .brand-orbit.is-paused .brand-orbit__dial,
+  .brand-orbit.is-paused .orbit-chip {
+    animation-play-state: paused;
+  }
+  @media (max-width: 70rem) {
+    .brand-orbit {
+      width: min(100%, 375px);
+    }
+  }
+  @media (max-width: 37.5rem) {
+    .brand-orbit {
+      width: min(100%, 325px);
+      margin-top: 28px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .brand-orbit__dial,
+    .orbit-chip {
+      animation: none !important;
     }
   }
 </style>
