@@ -348,14 +348,6 @@ const iconSlugs: Record<string, string> = {
                 height="200"
               />
             </div>
-            <button
-              class="orbit-control"
-              data-orbit-toggle
-              type="button"
-              aria-pressed="false"
-            >
-              Ⅱ &nbsp; Tạm dừng vòng xoay
-            </button>
           </div>
         )
       }
@@ -2423,36 +2415,6 @@ const iconSlugs: Record<string, string> = {
     text-align: center;
     overflow-wrap: anywhere;
   }
-  .orbit-control {
-    position: absolute;
-    bottom: -38px;
-    left: 50%;
-    z-index: 6;
-    max-width: 100%;
-    min-height: 32px;
-    padding: 5px 13px;
-    color: #39434a;
-    background: #ffffff80;
-    border: 1px solid #9e958a;
-    border-radius: 99px;
-    font-size: 10px;
-    transform: translateX(-50%);
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .orbit-control:hover,
-  .orbit-control:focus-visible {
-    color: #161e25;
-    background: #fff;
-  }
-  .orbit-control:disabled {
-    cursor: default;
-    opacity: 0.9;
-  }
-  .brand-orbit.is-paused .brand-orbit__dial,
-  .brand-orbit.is-paused .orbit-chip {
-    animation-play-state: paused;
-  }
   @media (max-width: 70rem) {
     .brand-orbit {
       width: min(100%, 375px);
@@ -2462,12 +2424,6 @@ const iconSlugs: Record<string, string> = {
     .brand-orbit {
       width: min(100%, 325px);
       margin-top: 28px;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .brand-orbit__dial,
-    .orbit-chip {
-      animation: none !important;
     }
   }
 </style>

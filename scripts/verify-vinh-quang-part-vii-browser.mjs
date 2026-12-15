@@ -49,8 +49,44 @@ async function homeScroll(index){await page.evaluate(i=>{const root=document.que
 async function testHome(width){
   await safe('ANIM-001',`5 steps + scroll both directions ${width}`,async()=>{const n=await page.locator('[data-journey-stage]').count();check('ANIM-001',`CMS 5 cards and stops ${width}`,n===5&&await page.locator('.journey-stop').count()===5,`${n} cards`);if(n!==5)return;let all=true;for(const i of [0,1,2,3,4,3,2,1,0]){await homeScroll(i);const actual=await activeHome(i);all&&=actual.ok;}check('ANIM-001',`forward/reverse synchronized ${width}`,all);await homeScroll(2);await shot(`journey_${width}`);});
   await safe('ANIM-003',`rapid step selection ${width}`,async()=>{const cards=page.locator('[data-journey-stage]');if(await cards.count()!==5){report('ANIM-003',`rapid ${width}`,'NOT_TESTED','five-step timeline missing');return;}for(const i of [0,1,2,0]){await cards.nth(i).click();const a=await activeHome(i);check('ANIM-003',`click ${i+1} at ${width}`,a.ok);}await page.waitForTimeout(1100);check('ANIM-003',`selection persists without scroll ${width}`,(await activeHome(0)).ok);await cards.first().focus();await page.keyboard.press('End');check('ANIM-003',`keyboard End ${width}`,(await activeHome(4)).ok);});
-  await safe('ANIM-002',`orbit ${width}`,async()=>{await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));const orbit=page.locator('.brand-orbit');if(!await orbit.count()){report('ANIM-002',`orbit ${width}`,'FAIL','orbit missing');return;}const toggle=orbit.locator('[data-orbit-toggle]');await toggle.click();check('ANIM-002',`pause ${width}`,await toggle.getAttribute('aria-pressed')==='true'&&await orbit.locator('.brand-orbit__dial').evaluate(e=>getComputedStyle(e).animationPlayState==='paused'));
-    const fit=await orbit.evaluate(root=>{const dial=root.querySelector('.brand-orbit__dial'),chips=[...root.querySelectorAll('.orbit-chip')];const animations=[...dial.getAnimations(),...chips.flatMap(c=>c.getAnimations())];if(animations.length<chips.length+1)return{ok:false,reason:'CSS animations missing'};const previous=animations.map(a=>a.currentTime);let overlap=0,outside=0,cropped=0;const box=root.getBoundingClientRect();for(let t=0;t<36000;t+=2250){animations.forEach(a=>a.currentTime=t);const rects=chips.map(c=>c.getBoundingClientRect());rects.forEach((a,i)=>{if(a.left<box.left-1||a.right>box.right+1||a.top<box.top-1||a.bottom>box.bottom+1)outside++;if(chips[i].scrollWidth>chips[i].clientWidth+2||chips[i].scrollHeight>chips[i].clientHeight+2)cropped++;for(let j=i+1;j<rects.length;j++){const b=rects[j];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)overlap++;}});}animations.forEach((a,i)=>a.currentTime=previous[i]);return{ok:!outside&&!overlap&&!cropped,overlap,outside,cropped,logos:chips.length};});check('ANIM-002',`16 orbit positions ${width}`,fit.ok,fit);const before=await orbit.locator('.brand-orbit__dial').evaluate(e=>getComputedStyle(e).transform);await page.waitForTimeout(250);check('ANIM-002',`paused transform stable ${width}`,before===await orbit.locator('.brand-orbit__dial').evaluate(e=>getComputedStyle(e).transform));await toggle.click();const runningBefore=await orbit.locator('.brand-orbit__dial').evaluate(e=>getComputedStyle(e).transform);await page.waitForTimeout(250);check('ANIM-002',`resume ${width}`,await toggle.getAttribute('aria-pressed')==='false'&&runningBefore!==await orbit.locator('.brand-orbit__dial').evaluate(e=>getComputedStyle(e).transform));await page.emulateMedia({reducedMotion:'reduce'});await page.waitForTimeout(150);check('ANIM-002',`reduced motion ${width}`,await toggle.isDisabled()&&await orbit.locator('.brand-orbit__dial').evaluate(e=>getComputedStyle(e).animationName==='none'));await shot(`orbit_reduced_${width}`);await page.emulateMedia({reducedMotion:'no-preference'});});
+  await safe('ANIM-002',`orbit ${width}`,async()=>{
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+    const orbit=page.locator('.brand-orbit');
+    if(!await orbit.count()){report('ANIM-002',`orbit ${width}`,'FAIL','orbit missing');return;}
+    check('ANIM-002',`no pause control ${width}`,await orbit.locator('[data-orbit-toggle],.orbit-control').count()===0);
+    const dial=orbit.locator('.brand-orbit__dial');
+    const fit=await orbit.evaluate(root=>{
+      const dial=root.querySelector('.brand-orbit__dial'),chips=[...root.querySelectorAll('.orbit-chip')];
+      const animations=[...dial.getAnimations(),...chips.flatMap(c=>c.getAnimations())];
+      if(animations.length<chips.length+1)return{ok:false,reason:'CSS animations missing'};
+      const previous=animations.map(a=>({time:a.currentTime,state:a.playState}));
+      let overlap=0,outside=0,cropped=0;const box=root.getBoundingClientRect();
+      try{
+        animations.forEach(a=>a.pause());
+        for(let t=0;t<48000;t+=3000){
+          animations.forEach(a=>a.currentTime=t);
+          const rects=chips.map(c=>c.getBoundingClientRect());
+          rects.forEach((a,i)=>{
+            if(a.left<box.left-1||a.right>box.right+1||a.top<box.top-1||a.bottom>box.bottom+1)outside++;
+            if(chips[i].scrollWidth>chips[i].clientWidth+2||chips[i].scrollHeight>chips[i].clientHeight+2)cropped++;
+            for(let j=i+1;j<rects.length;j++){const b=rects[j];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)overlap++;}
+          });
+        }
+      }finally{animations.forEach((a,i)=>{a.currentTime=previous[i].time;if(previous[i].state==='running'||previous[i].state==='pending')a.play();});}
+      return{ok:!outside&&!overlap&&!cropped,overlap,outside,cropped,logos:chips.length};
+    });
+    check('ANIM-002',`16 orbit positions ${width}`,fit.ok,fit);
+    try{
+      for(const reducedMotion of ['no-preference','reduce']){
+        await page.emulateMedia({reducedMotion});await settle();
+        const before=await dial.evaluate(e=>getComputedStyle(e).transform);
+        await page.waitForTimeout(250);
+        const running=await orbit.evaluate(root=>[...root.querySelectorAll('.brand-orbit__dial,.orbit-chip')].every(e=>{const s=getComputedStyle(e);return s.animationName!=='none'&&s.animationPlayState==='running'&&s.animationIterationCount==='infinite';}));
+        check('ANIM-002',`always rotating (${reducedMotion}) ${width}`,running&&before!==await dial.evaluate(e=>getComputedStyle(e).transform));
+      }
+      await shot(`orbit_reduced_${width}`);
+    }finally{await page.emulateMedia({reducedMotion:'no-preference'});}
+  });
   if(width===1440||width===390)await safe('ANIM-003',`home gallery ${width}`,async()=>{const trigger=page.locator('[data-zoomable]').first();if(!await trigger.count()){report('ANIM-003',`home gallery ${width}`,'NOT_TESTED','no gallery data');return;}await trigger.click();const dialog=page.locator('#home-lightbox[open]');check('ANIM-003',`modal open ${width}`,await dialog.isVisible());const next=dialog.locator('[data-home-next]');if(await next.isVisible()){const old=await dialog.locator('.lightbox-caption').innerText();await next.click();check('ANIM-003',`gallery next ${width}`,old!==await dialog.locator('.lightbox-caption').innerText());await page.keyboard.press('ArrowLeft');check('ANIM-003',`gallery previous keyboard ${width}`,old===await dialog.locator('.lightbox-caption').innerText());}await shot(`home_gallery_${width}`);await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});check('ANIM-003',`escape/focus/scroll ${width}`,await trigger.evaluate(e=>document.activeElement===e&&document.body.style.overflow!=='hidden'));});
   await safe('ANIM-003', `menu ${width}`, async () => {
     await page.evaluate(() => window.scrollTo({top:0,behavior:'instant'}));

@@ -118,25 +118,11 @@ function initServiceJourney(root: HTMLElement, signal: AbortSignal) {
   update();
 }
 function initOrbit(root: HTMLElement, signal: AbortSignal) {
-  const button = root.querySelector<HTMLButtonElement>('[data-orbit-toggle]');
-  if (!button) return;
-  const preference = motion();
-  let paused = false;
-  function sync() {
-    const reduced = preference.matches;
-    root.classList.toggle('is-paused', paused || reduced);
-    button!.setAttribute('aria-pressed', String(paused || reduced));
-    button!.disabled = reduced;
-    button!.textContent = reduced ? 'Đã tắt chuyển động theo cài đặt' : paused ? '▶  Tiếp tục vòng xoay' : 'Ⅱ  Tạm dừng vòng xoay';
-  }
-  button.addEventListener('click', () => { paused = !paused; sync(); }, { signal });
-  preference.addEventListener('change', sync, { signal });
   root.querySelectorAll<HTMLImageElement>('.orbit-brand-icon').forEach(image => {
     const fallback = () => { image.hidden = true; };
     image.addEventListener('error', fallback, { once: true, signal });
     if (image.complete && image.naturalWidth === 0) fallback();
   });
-  sync();
 }
 function initHomeGallery(signal: AbortSignal) {
   const dialog = document.querySelector<HTMLDialogElement>('#home-lightbox');
