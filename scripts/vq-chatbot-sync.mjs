@@ -30,6 +30,7 @@ async function request(method) {
   const res = await fetch(url, {
     method,
     headers,
+    redirect: "error",
     signal: AbortSignal.timeout(90000),
   });
   const data = await res.json();

@@ -1,4 +1,9 @@
 export { requireSyncAuth } from "./auth";
+export { readPopularQuestions } from "./popular-questions";
+export {
+  readChatVerification,
+  issueChatVerification,
+} from "./verification-session";
 export {
   originOf,
   json,
@@ -24,6 +29,7 @@ export {
   sourceTable,
 } from "./extract-content";
 export { resolveModel } from "./gemini-answer";
+export { providerErrorReason } from "./provider-error";
 
 export { createTextChunks } from "./chunker";
 export { extractScientificSections } from "./portable-text";

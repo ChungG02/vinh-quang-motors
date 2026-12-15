@@ -5,6 +5,8 @@ import { cachePolicy, normalizeCacheQuestion, withAnswerCache, answerCacheKey, c
 import { readKnowledgeVersion, collectionSnapshotSQL } from "../src/queries/chatbot/answer-cache-knowledge.ts";
 import { configureAnswerCache } from "./configure-vq-answer-cache.mjs";
 
+import { readPopularQuestions } from "../src/queries/chatbot/popular-questions.ts";
+
 const root = new URL("../",import.meta.url);
 const origin = "https://vinhquang.chungg02.workers.dev";
 const question = "Bao lâu nên thay dầu động cơ ô tô?";
@@ -61,4 +63,35 @@ await test("SQLite: 2,900-document corpus stays within D1 row size",async()=>{
 });
 await test("Configuration preserves existing bindings and settings, rejects unsafe id and repeat",()=>{const old=JSON.stringify({name:"vinhquang",kv_namespaces:[{binding:"SESSION",id:"existing"}],vars:{CHATBOT_ENABLED:"false",CHATBOT_SYNC_ENABLED:"false"},d1_databases:[{binding:"DB"}],vectorize:[{binding:"VECTORIZE"}]},null,2);const next=configureAnswerCache(old,"a".repeat(32));const parse=s=>JSON.parse(s.replace(/,\s*([}\]])/g,"$1"));const a=parse(old),b=parse(next);assert.equal(b.kv_namespaces[0].binding,"CHATBOT_CACHE");assert.deepEqual(b.kv_namespaces.slice(1),a.kv_namespaces);assert.deepEqual(b.d1_databases,a.d1_databases);assert.deepEqual(b.vectorize,a.vectorize);assert.equal(b.vars.CHATBOT_ENABLED,"false");assert.equal(b.vars.CHATBOT_ANSWER_CACHE_ENABLED,"false");assert.throws(()=>configureAnswerCache(next,"b".repeat(32)));assert.throws(()=>configureAnswerCache(old,"invalid"))});
 await test("Public API gates before cache; benchmark and sync unchanged in integration",()=>{const ask=readFileSync(new URL("src/pages/api/chatbot/ask.ts",root),"utf8");const svc=readFileSync(new URL("src/queries/chatbot/answer-cache-service.ts",root),"utf8");const index=readFileSync(new URL("src/queries/chatbot/index.ts",root),"utf8");assert(ask.indexOf("await verifyTurnstile")<ask.indexOf("await answerQuestionWithCache"));assert(ask.indexOf("await initialIndexReady")<ask.indexOf("await answerQuestionWithCache"));assert(ask.indexOf("await reservePublicBudget")<ask.indexOf("await answerQuestionWithCache"));assert.match(ask,/X-Chatbot-Cache/);assert.match(svc,/answerQuestion\(env, question, history\)/);assert.match(index,/export \{ answerQuestion, cleanHistory \}/);assert.match(svc,/sha256\(dynamicInstructions\(mode\)\)/);});
+
+await test("Partial cache: incomplete corpus works; chunks, publication and leases invalidate", async () => {
+  db.exec("ALTER TABLE chatbot_chunks ADD COLUMN chunk_id TEXT; ALTER TABLE chatbot_chunks ADD COLUMN content_hash TEXT; ALTER TABLE chatbot_chunks ADD COLUMN updated_at TEXT; UPDATE chatbot_chunks SET chunk_id=CAST(rowid AS TEXT),content_hash='hash',updated_at='2026-12-14'; UPDATE chatbot_sync_cursors SET cycle_count=0,chunk_offset=2,expected_revision_id='pending',last_error='quota' WHERE collection='posts';");
+  assert.equal(await readKnowledgeVersion(d1), null);
+  const version = await readKnowledgeVersion(d1, true);
+  assert.match(version, /^[a-f0-9]{64}$/);
+  db.exec("UPDATE chatbot_chunks SET content_hash='changed' WHERE collection='pages'");
+  assert.notEqual(await readKnowledgeVersion(d1, true), version);
+  const changed = await readKnowledgeVersion(d1, true);
+  db.exec("DELETE FROM chatbot_chunks WHERE collection='pages'");
+  assert.notEqual(await readKnowledgeVersion(d1, true), changed);
+  const removed = await readKnowledgeVersion(d1, true);
+  db.exec("UPDATE ec_posts SET slug='updated-slug' WHERE id='posts-id'");
+  assert.notEqual(await readKnowledgeVersion(d1, true), removed);
+  db.exec("UPDATE chatbot_sync_cursors SET lease_until=datetime('now','+1 hour') WHERE collection='posts'");
+  assert.equal(await readKnowledgeVersion(d1, true), null);
+});
+await test("Popular questions: real conversations, safe catalog, unique votes, recent answered only", async () => {
+  db.exec("CREATE TABLE chatbot_conversation_turns(question TEXT,conversation_id TEXT,locale TEXT,status TEXT,incomplete INTEGER,created_at TEXT)");
+  const insert=db.prepare("INSERT INTO chatbot_conversation_turns VALUES (?,?,'vi',?,0,strftime('%Y-%m-%dT%H:%M:%fZ','now'))");
+  insert.run('Vinh Quang có những dịch vụ sửa chữa nào?', 'one', 'answered');
+  insert.run('Vinh Quang có những dịch vụ sửa chữa nào?', 'one', 'answered');
+  insert.run('Xe hybrid là gì?', 'two', 'answered');
+  insert.run('Xe hybrid là gì?', 'three', 'answered');
+  insert.run('Số điện thoại của tôi 0912345678', 'private', 'answered');
+  insert.run('Xe điện là gì?', 'failed', 'error');
+  const adapter={prepare:sql=>({all:async()=>({results:db.prepare(sql).all()})})};
+  assert.deepEqual(await readPopularQuestions(adapter), ['Xe hybrid là gì?', 'Vinh Quang có những dịch vụ sửa chữa nào?']);
+  db.exec("UPDATE chatbot_conversation_turns SET created_at='2020-01-01T00:00:00Z'");
+  assert.deepEqual(await readPopularQuestions(adapter), []);
+});
 console.log(`PASS ${passed}/${passed} test groups. Real local SQLite + in-memory KV; no Cloudflare or Gemini calls.`);

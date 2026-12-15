@@ -4,13 +4,15 @@ import type {
   SelectedEvidenceSource,
 } from "./evidence";
 import type { ChatbotTokenUsage } from "./usage";
+import { providerErrorReason } from "./provider-error";
 export const MODELS = [
+  "gemini-3.5-flash",
   "gemini-4-hydrogen",
   "gemini-3.8-flash",
   "gemini-3.5-flash-lite",
 ] as const;
 export function resolveModel(model: unknown): string {
-  const v = typeof model === "string" ? model : "gemini-4-hydrogen";
+  const v = typeof model === "string" ? model : "gemini-3.5-flash";
   if (!(MODELS as readonly string[]).includes(v))
     throw new Error("CHATBOT_MODEL không hợp lệ");
   return v;
@@ -103,8 +105,12 @@ export async function generateAnswer(input: {
       }),
     },
   );
-  if (!response.ok)
-    throw new Error(`Gemini generation HTTP ${response.status}`);
+  if (!response.ok) {
+    const reason = await providerErrorReason(response);
+    throw new Error(
+      `Gemini generation HTTP ${response.status}${reason ? ` (${reason})` : ""}`,
+    );
+  }
   const data = (await response.json()) as {
     modelVersion?: string;
     candidates?: {

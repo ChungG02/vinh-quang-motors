@@ -30,6 +30,8 @@
     "verify:structure": "node scripts/verify-structure-contracts.mjs",
     "verify:advisories": "node scripts/verify-advisories.mjs",
     "verify:changed": "node scripts/verify-changed.mjs",
+    "verify:chatbot": "node scripts/verify-vq-chatbot.mjs && node scripts/verify-vq-chatbot-preview.mjs && node scripts/verify-vq-answer-cache.mjs",
+    "verify:chatbot:browser": "node scripts/verify-vq-chatbot-browser.mjs",
     "analyze:unused": "knip --cache --no-progress --reporter compact --no-exit-code"
   },
   "dependencies": {

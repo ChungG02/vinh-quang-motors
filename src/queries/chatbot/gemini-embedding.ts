@@ -3,6 +3,8 @@
  * Server only. Compatible with 768-dimensional Vectorize index.
  */
 
+import { providerErrorReason } from "./provider-error";
+
 export const GEMINI_EMBEDDING_MODEL = "gemini-embedding-2";
 export const EMBEDDING_DIMENSIONS = 768;
 
@@ -10,13 +12,19 @@ export class GeminiEmbeddingError extends Error {
   readonly httpStatus: number;
   readonly retryable: boolean;
   readonly retryAfterSeconds: number | null;
+  readonly providerReason: string | null;
 
-  constructor(httpStatus: number, retryAfterSeconds: number | null = null) {
+  constructor(
+    httpStatus: number,
+    retryAfterSeconds: number | null = null,
+    providerReason: string | null = null,
+  ) {
     super(`Gemini Embedding returned HTTP ${httpStatus}`);
     this.name = "GeminiEmbeddingError";
     this.httpStatus = httpStatus;
     this.retryable = httpStatus === 429 || httpStatus >= 500;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.providerReason = providerReason;
   }
 }
 
@@ -48,57 +56,6 @@ function retryAfterSeconds(value: string | null): number | null {
   }
 
   return null;
-}
-
-/**
- * Log Google's error without exposing API credentials.
- *
- * Never log request payload, API key or embeddings.
- */
-async function logProviderError(
-  response: Response,
-  apiKey: string,
-): Promise<void> {
-  let providerStatus = "UNKNOWN";
-  let providerMessage = "No upstream error message";
-
-  try {
-    const raw = await response.text();
-    const parsed: unknown = JSON.parse(raw);
-
-    if (parsed && typeof parsed === "object" && "error" in parsed) {
-      const info = (parsed as { error?: unknown }).error;
-
-      if (info && typeof info === "object") {
-        const data = info as {
-          status?: unknown;
-          message?: unknown;
-        };
-
-        if (typeof data.status === "string") {
-          providerStatus = data.status;
-        }
-
-        if (typeof data.message === "string") {
-          providerMessage = data.message;
-        }
-      }
-    }
-  } catch {
-    providerMessage = "Upstream error response is not JSON";
-  }
-
-  providerMessage = providerMessage
-    .replaceAll(apiKey, "[REDACTED]")
-    .replace(/AIza[\w-]{25,}/g, "[REDACTED]")
-    .slice(0, 400);
-
-  console.error("[Vinh Quang Gemini Embedding] Google API error", {
-    model: GEMINI_EMBEDDING_MODEL,
-    httpStatus: response.status,
-    providerStatus,
-    // Do not log upstream messages; they may echo user text.
-  });
 }
 
 export async function createGeminiEmbedding(
@@ -153,11 +110,16 @@ export async function createGeminiEmbedding(
   );
 
   if (!response.ok) {
-    await logProviderError(response, apiKey);
+    const reason = await providerErrorReason(response);
+    console.warn("[VQ chatbot] embedding unavailable", {
+      status: response.status,
+      reason,
+    });
 
     throw new GeminiEmbeddingError(
       response.status,
       retryAfterSeconds(response.headers.get("retry-after")),
+      reason,
     );
   }
 

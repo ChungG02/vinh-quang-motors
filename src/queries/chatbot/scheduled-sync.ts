@@ -10,8 +10,8 @@ import { syncNextPublishedDocument, type ChatbotBindings } from "./sync";
 import { runGraphBackfillBatch } from "./graph";
 import type { ChatCollection } from "./extract-content";
 
-// The free Gemini Embedding tier currently allows 1,000 requests/day.
-// Keep backfills below 576 requests/day so interactive queries retain quota.
+// At the configured 5-minute cadence, cap cron at 576 embedding requests/day.
+// Provider quotas vary by project; manual sync also consumes the same quota.
 const MAX_BATCHES_PER_TICK = 2;
 const MAX_GRAPH_BACKFILL_BATCHES_PER_TICK = 3;
 const RESCAN_DELAY_HOURS = 24;
@@ -126,19 +126,25 @@ async function deferFailure(
   db: D1Database,
   cursor: SyncCursor,
   message: string,
+  delaySeconds = 600,
 ): Promise<void> {
   await db
     .prepare(
       `
     UPDATE chatbot_sync_cursors
-    SET next_run_at = datetime('now', '+10 minutes'),
+    SET next_run_at = datetime('now', ?),
         lease_until = NULL,
         last_error = ?,
         updated_at = datetime('now')
     WHERE locale = ? AND collection = ?
   `,
     )
-    .bind(message.slice(0, 200), cursor.locale, cursor.collection)
+    .bind(
+      `+${delaySeconds} seconds`,
+      message.slice(0, 200),
+      cursor.locale,
+      cursor.collection,
+    )
     .run();
 }
 
@@ -235,12 +241,19 @@ export async function runScheduledChatbotSync(
     } catch (error) {
       const message =
         error instanceof GeminiEmbeddingError
-          ? `Gemini HTTP ${error.httpStatus}`
+          ? `Gemini HTTP ${error.httpStatus}${error.providerReason ? ` (${error.providerReason})` : ""}`
           : error instanceof Error
             ? error.message
             : "Unknown sync failure";
 
-      await deferFailure(bindings.DB, cursor, message);
+      const delay =
+        error instanceof GeminiEmbeddingError
+          ? Math.min(
+              86400,
+              Math.max(600, Math.ceil(error.retryAfterSeconds ?? 0)),
+            )
+          : 600;
+      await deferFailure(bindings.DB, cursor, message, delay);
       console.warn("[chatbot cron] Batch deferred", {
         locale: cursor.locale,
         collection: cursor.collection,

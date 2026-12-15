@@ -16,19 +16,14 @@ const { bookingHref, contactHref } = Astro.props;
     aria-expanded="false"
     aria-controls="vq-chat-panel"
   >
-    <svg
-      viewBox="0 0 24 24"
-      width="24"
-      height="24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.8"
-      aria-hidden="true"
-      ><path
-        d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-5.5A7.5 7.5 0 1 1 20 11.5Z"
-      ></path><path d="M8 11.5h8M8 14.5h5"></path></svg
-    >
-    <span>Hỏi đáp AI</span>
+    <span class="vq-launcher-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+        <path d="m10 3 2.5 6.5L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-2.5L10 3Z"></path>
+        <path d="m20 2 .8 2.2L23 5l-2.2.8L20 8l-.8-2.2L17 5l2.2-.8L20 2Z" fill="currentColor" stroke="none"></path>
+      </svg>
+    </span>
+    <span class="vq-launcher-copy"><strong>Trợ lý AI</strong><span>Vinh Quang Auto</span></span>
+    <svg class="vq-launcher-chevron" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m4 10 4-4 4 4"></path></svg>
   </button>
   <section
     id="vq-chat-panel"
@@ -42,9 +37,10 @@ const { bookingHref, contactHref } = Astro.props;
         <strong>Vinh Quang AI</strong><span>Trợ lý kỹ thuật ô tô</span>
       </div><button
         type="button"
+        class="vq-new"
         data-vq-new
         aria-label="Cuộc trò chuyện mới"
-        title="Cuộc trò chuyện mới">＋</button
+        title="Bắt đầu cuộc trò chuyện mới">Chat mới</button
       ><button type="button" data-vq-close aria-label="Đóng trợ lý">×</button>
     </header>
     <div
@@ -62,24 +58,14 @@ const { bookingHref, contactHref } = Astro.props;
           Tôi có thể giúp bạn tra cứu mã lỗi, phụ tùng, bảo dưỡng, sửa chữa và
           chính sách dịch vụ của Vinh Quang.
         </p>
-        <div class="vq-prompts">
-          <button
-            type="button"
-            data-vq-prompt="Vinh Quang có những dịch vụ sửa chữa nào?"
-            >Các dịch vụ sửa chữa</button
-          ><button
-            type="button"
-            data-vq-prompt="Xe báo mã P0300 có nghĩa là gì?"
-            >Tra cứu mã lỗi</button
-          ><button
-            type="button"
-            data-vq-prompt="Có lọc dầu nào phù hợp Mitsubishi Mirage?"
-            >Tìm phụ tùng</button
-          ><button
-            type="button"
-            data-vq-prompt="Chính sách bảo hành sửa chữa hiện nay như thế nào?"
-            >Chính sách bảo hành</button>
+        <div data-vq-popular hidden>
+          <p class="vq-popular-title">Câu hỏi được hỏi nhiều</p>
+          <div class="vq-prompts" data-vq-prompts></div>
         </div>
+      </div>
+      <div class="vq-typing" data-vq-typing role="status" hidden>
+        <span class="vq-sr-only">Vinh Quang AI đang trả lời</span>
+        <span class="vq-typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
       </div>
     </div>
     <div class="vq-actions">
@@ -88,15 +74,8 @@ const { bookingHref, contactHref } = Astro.props;
       }
     </div>
     <form data-vq-form class="vq-form">
-      <label class="vq-consent" data-vq-history-label hidden
-        ><input type="checkbox" data-vq-history /> Cho phép lưu hội thoại để cải thiện
-        chất lượng.</label
-      >
-      <p class="vq-notice">
-        Câu hỏi được xử lý bởi Gemini. Không gửi số điện thoại, VIN, biển số
-        hoặc giấy tờ. AI không thay thế kiểm tra xe thực tế.
-      </p>
       <div data-vq-turnstile class="vq-verification"></div>
+      <p class="vq-status" data-vq-storage hidden></p>
       <div class="vq-input">
         <textarea
           data-vq-question
@@ -121,7 +100,12 @@ const { bookingHref, contactHref } = Astro.props;
     text: string;
     sources?: Source[];
   };
-  type ChatConfig = { enabled: boolean; siteKey: string; saveHistory: boolean };
+  type ChatConfig = {
+    enabled: boolean;
+    siteKey: string;
+    saveHistory: boolean;
+    preview: boolean;
+  };
   function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
   }
@@ -138,31 +122,72 @@ const { bookingHref, contactHref } = Astro.props;
     const panel = root.querySelector("#vq-chat-panel") as HTMLElement;
     const log = root.querySelector("[data-vq-log]") as HTMLElement;
     const welcome = root.querySelector("[data-vq-welcome]") as HTMLElement;
+    const typing = root.querySelector("[data-vq-typing]") as HTMLElement;
     const form = root.querySelector("[data-vq-form]") as HTMLFormElement;
     const question = root.querySelector(
       "[data-vq-question]",
     ) as HTMLTextAreaElement;
     const send = root.querySelector("[data-vq-send]") as HTMLButtonElement;
+    const newChat = root.querySelector("[data-vq-new]") as HTMLButtonElement;
     const status = root.querySelector("[data-vq-status]") as HTMLElement;
-    const historyLabel = root.querySelector(
-      "[data-vq-history-label]",
-    ) as HTMLElement;
-    const consent = root.querySelector("[data-vq-history]") as HTMLInputElement;
     const turnstileBox = root.querySelector(
       "[data-vq-turnstile]",
     ) as HTMLElement;
     const storageKey = "vq-chat-v1";
+    const previewStorageKey = "vq-chatbot-preview-token";
+    let previewToken = "";
+    try {
+      const candidate = sessionStorage.getItem(previewStorageKey) ?? "";
+      if (/^[a-f0-9]{64}$/i.test(candidate)) previewToken = candidate;
+    } catch {}
+    function requestHeaders(
+      preview: boolean,
+      post = false,
+    ): Record<string, string> {
+      const headers: Record<string, string> = {};
+      if (post) headers["Content-Type"] = "application/json";
+      if (preview && previewToken)
+        headers.Authorization = `Bearer ${previewToken}`;
+      return headers;
+    }
     let config: ChatConfig | null = null;
     let messages: Message[] = [];
     let conversationId = crypto.randomUUID();
     let token = "";
+    let verifiedUntil = 0;
+    let verificationHideAt = 0;
+    let verificationHideTimer: ReturnType<typeof setTimeout> | undefined;
+    function showVerification() {
+      clearTimeout(verificationHideTimer);
+      verificationHideAt = 0;
+      turnstileBox.hidden = false;
+    }
+    function hideVerificationAfter(delay: number) {
+      clearTimeout(verificationHideTimer);
+      verificationHideAt = delay > 0 ? Date.now() + delay : 0;
+      turnstileBox.hidden = delay <= 0;
+      if (delay > 0) verificationHideTimer = setTimeout(() => {
+        verificationHideAt = 0;
+        turnstileBox.hidden = true;
+      }, delay);
+    }
+    let verificationTimer: ReturnType<typeof setTimeout> | undefined;
+    const verified = () => verifiedUntil > Date.now();
     let widgetId: string | null = null;
     let busy = false;
     let loadingWidget = false;
     const api = () =>
       (window as unknown as { turnstile?: WidgetAPI }).turnstile;
     const update = () => {
-      send.disabled = busy || !token || !question.value.trim();
+      send.disabled =
+        busy ||
+        !config ||
+        !(config.preview ? previewToken : verified() || token) ||
+        question.value.trim().length < 2 ||
+        question.value.trim().length > 1500;
+      newChat.disabled = busy;
+      log.setAttribute("aria-busy", String(busy));
+      typing.hidden = !busy;
     };
     const showStatus = (message: string) => {
       status.textContent = message;
@@ -181,21 +206,22 @@ const { bookingHref, contactHref } = Astro.props;
           "[đã ẩn số điện thoại]",
         );
     const save = () => {
-      if (!config?.saveHistory || !consent.checked) {
-        removeStorage();
-        return;
-      }
+      if (config?.preview) return;
       try {
         localStorage.setItem(
           storageKey,
           JSON.stringify({
             conversationId,
-            messages: messages
-              .slice(-20)
-              .map((m) => ({ ...m, text: localRedact(m.text) })),
+            messages: messages.map((m) => ({ ...m, text: localRedact(m.text) })),
           }),
         );
-      } catch {}
+      } catch {
+        const notice = root.querySelector<HTMLElement>("[data-vq-storage]");
+        if (notice) {
+          notice.textContent = "Trình duyệt không lưu được lịch sử. Nội dung có thể mất khi đóng trang.";
+          notice.hidden = false;
+        }
+      }
     };
     function sourcesOf(raw: unknown): Source[] {
       if (!Array.isArray(raw)) return [];
@@ -291,11 +317,11 @@ const { bookingHref, contactHref } = Astro.props;
         }
         article.appendChild(details);
       }
-      log.appendChild(article);
+      log.insertBefore(article, typing);
       log.scrollTop = log.scrollHeight;
     }
     function restore() {
-      if (!config?.saveHistory) return;
+      if (config?.preview) return;
       try {
         const raw = JSON.parse(localStorage.getItem(storageKey) || "null");
         if (
@@ -305,8 +331,7 @@ const { bookingHref, contactHref } = Astro.props;
           /^[0-9a-f-]{36}$/i.test(raw.conversationId)
         ) {
           conversationId = raw.conversationId;
-          consent.checked = true;
-          messages = raw.messages.slice(-20).flatMap((m: unknown) => {
+          messages = raw.messages.flatMap((m: unknown) => {
             if (!m || typeof m !== "object") return [];
             const item = m as Message;
             if (
@@ -328,28 +353,72 @@ const { bookingHref, contactHref } = Astro.props;
         removeStorage();
       }
     }
+    function clearVerification() {
+      clearTimeout(verificationHideTimer);
+      verificationHideAt = 0;
+      verifiedUntil = 0;
+      clearTimeout(verificationTimer);
+      token = "";
+      if (widgetId !== null) {
+        try { api()?.remove(widgetId); } catch {}
+        widgetId = null;
+      }
+      turnstileBox.hidden = !!config?.preview;
+    }
+    function acceptVerification(value: unknown) {
+      if (config?.preview || !isRecord(value) || value.conversationId !== conversationId ||
+        typeof value.expiresAt !== "number" || value.expiresAt <= Date.now()) return;
+      const hideDelay = Math.max(0, verificationHideAt - Date.now());
+      clearVerification();
+      verifiedUntil = value.expiresAt;
+      hideVerificationAfter(hideDelay);
+      verificationTimer = setTimeout(() => {
+        clearVerification();
+        if (!panel.hidden) renderChallenge();
+        update();
+      }, Math.min(8 * 60 * 60 * 1000, verifiedUntil - Date.now()));
+    }
     function renderChallenge() {
+      if (config?.preview || verified()) return;
       if (widgetId !== null || loadingWidget || !config?.siteKey) return;
       const mount = () => {
-        if (widgetId !== null || !api()) return;
+        if (widgetId !== null || !api() || verified()) return;
         loadingWidget = false;
         try {
+          showVerification();
           widgetId = api()!.render(turnstileBox, {
             sitekey: config!.siteKey,
             action: "vq_chat",
             theme: "light",
             size: window.innerWidth <= 375 ? "compact" : "flexible",
             callback: (t: string) => {
+              if (verified()) return;
               token = t;
-              showStatus("");
+              hideVerificationAfter(5000);
+              // Resetting Turnstile after a turn must not erase the answer's
+              // outage/error notice (or the in-flight progress message).
+              if (!busy && /^(Xác minh|Không thể tải xác minh)/.test(status.textContent ?? ""))
+                showStatus("");
               update();
             },
             "expired-callback": () => {
+              if (verified()) return;
               token = "";
+              showVerification();
+              if (!busy) showStatus("Xác minh đã hết hạn. Đang xác minh lại…");
+              update();
+            },
+            "timeout-callback": () => {
+              if (verified()) return;
+              token = "";
+              showVerification();
+              showStatus("Xác minh đã hết thời gian. Đóng và mở lại để thử.");
               update();
             },
             "error-callback": () => {
+              if (verified()) return;
               token = "";
+              showVerification();
               showStatus("Xác minh bảo mật chưa thành công. Vui lòng thử lại.");
               update();
             },
@@ -378,7 +447,12 @@ const { bookingHref, contactHref } = Astro.props;
     function toggle(value: boolean) {
       panel.hidden = !value;
       open.setAttribute("aria-expanded", String(value));
+      open.setAttribute("aria-label", value ? "Thu gọn trợ lý AI Vinh Quang" : "Mở trợ lý AI Vinh Quang");
       if (value) {
+        if (!verified() && !token && widgetId !== null && !busy) {
+          showVerification();
+          try { api()?.reset(widgetId); } catch {}
+        }
         renderChallenge();
         question.focus();
       } else open.focus();
@@ -396,30 +470,52 @@ const { bookingHref, contactHref } = Astro.props;
       for (const el of log.querySelectorAll(".vq-message")) el.remove();
       welcome.hidden = false;
       question.value = "";
-      removeStorage();
+      if (!config?.preview) removeStorage();
+      clearVerification();
+      save();
+      renderChallenge();
       showStatus("");
       update();
       question.focus();
     });
-    root.querySelectorAll("[data-vq-prompt]").forEach((el) =>
-      el.addEventListener("click", () => {
-        question.value = el.getAttribute("data-vq-prompt") ?? "";
-        update();
-        question.focus();
-      }),
-    );
+    root.querySelector("[data-vq-prompts]")?.addEventListener("click", (event) => {
+      const el = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-vq-prompt]") : null;
+      if (!el || busy) return;
+      question.value = el.dataset.vqPrompt ?? "";
+      update();
+      question.focus();
+    });
+    function renderPopular(value: unknown) {
+      const container = root.querySelector("[data-vq-prompts]")!;
+      container.replaceChildren();
+      const questions = Array.isArray(value) ? value.filter((q): q is string => typeof q === "string" && q.length <= 250).slice(0, 4) : [];
+      for (const q of questions) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.vqPrompt = q;
+        button.textContent = q;
+        container.appendChild(button);
+      }
+      (root.querySelector("[data-vq-popular]") as HTMLElement).hidden = !questions.length;
+    }
     question.addEventListener("input", update);
-    consent.addEventListener("change", save);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const text = question.value.trim();
-      if (busy || !token || !text) return;
+      if (
+        busy ||
+        !config ||
+        !(config.preview ? previewToken : verified() || token) ||
+        text.length < 2 ||
+        text.length > 1500
+      )
+        return;
       const prior = messages
         .slice(-6)
         .map(({ role, text }) => ({ role, text: text.slice(0, 1200) }));
       busy = true;
       update();
-      showStatus("Đang tìm tài liệu và phân tích câu hỏi…");
+      showStatus("");
       const currentToken = token;
       token = "";
       question.value = "";
@@ -429,7 +525,8 @@ const { bookingHref, contactHref } = Astro.props;
       try {
         const res = await fetch("/api/chatbot/ask", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: requestHeaders(config.preview, true),
+          redirect: "error",
           signal: AbortSignal.timeout(95000),
           body: JSON.stringify({
             question: text,
@@ -437,10 +534,13 @@ const { bookingHref, contactHref } = Astro.props;
             conversationId,
             history: prior,
             turnstileToken: currentToken,
-            consent: consent.checked,
           }),
         });
         const result: unknown = await res.json();
+        if (isRecord(result)) {
+          if (result.verificationRequired === true) clearVerification();
+          else acceptVerification(result.verification);
+        }
         if (!isRecord(result) || !res.ok || typeof result.answer !== "string")
           throw new Error(
             isRecord(result) && typeof result.error === "string"
@@ -456,49 +556,91 @@ const { bookingHref, contactHref } = Astro.props;
         render(answer);
         save();
         showStatus(
-          result.degraded === true
+          result.incomplete === true
+            ? "AI tạm gián đoạn. Các liên kết trên chỉ là tài liệu tham khảo."
+            : result.degraded === true
             ? "Một số nguồn tìm kiếm chưa sẵn sàng; câu trả lời có thể còn thiếu."
+            : config.saveHistory && result.saved !== true
+              ? "Đã trả lời nhưng chưa lưu được lịch sử trên máy chủ."
             : "",
         );
       } catch (error) {
         messages.pop();
-        log.lastElementChild?.classList.contains("vq-user") &&
-          log.lastElementChild.remove();
+        typing.previousElementSibling?.classList.contains("vq-user") &&
+          typing.previousElementSibling.remove();
         if (!messages.length) welcome.hidden = false;
         question.value = text;
         showStatus(
-          error instanceof Error
+          error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
+            ? "Phản hồi mất nhiều thời gian. Vui lòng thử lại sau."
+            : error instanceof TypeError
+              ? "Mất kết nối. Vui lòng kiểm tra mạng và thử lại."
+            : error instanceof Error
             ? error.message
             : "Mất kết nối. Vui lòng thử lại.",
         );
       } finally {
         busy = false;
-        if (widgetId !== null)
+        save();
+        if (!config.preview && !verified() && widgetId !== null)
           try {
+            showVerification();
             api()?.reset(widgetId);
           } catch {}
+        if (!panel.hidden) renderChallenge();
         update();
+        if (!panel.hidden) question.focus();
       }
     });
-    fetch("/api/chatbot/ask", { cache: "no-store" })
+    async function loadConfig(): Promise<Response> {
+      const get = () => fetch("/api/chatbot/ask", {
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(15000),
+        headers: requestHeaders(!!previewToken),
+      });
+      let response = await get();
+      // An expired internal review session must not hide the public widget.
+      if (response.status === 401 && previewToken) {
+        previewToken = "";
+        try { sessionStorage.removeItem(previewStorageKey); } catch {}
+        response = await get();
+      }
+      return response;
+    }
+    loadConfig()
       .then((r) => (r.ok ? r.json() : null))
       .then((data: unknown) => {
         if (
           !isRecord(data) ||
           data.enabled !== true ||
           typeof data.siteKey !== "string" ||
-          !data.siteKey ||
           typeof data.saveHistory !== "boolean"
         )
           return;
+        const preview = data.preview === true;
+        if (preview ? !previewToken : !data.siteKey || !!previewToken) return;
         config = {
           enabled: true,
           siteKey: data.siteKey,
-          saveHistory: data.saveHistory,
+          saveHistory: !preview && data.saveHistory,
+          preview,
         };
-        historyLabel.hidden = !config.saveHistory;
+        renderPopular(data.popularQuestions);
+        if (preview) {
+          root.dataset.preview = "true";
+          const title = root.querySelector(".vq-title span");
+          if (title) title.textContent = "Review nội bộ · Dữ liệu đang đồng bộ";
+          turnstileBox.hidden = true;
+        }
         root.hidden = false;
         restore();
+        acceptVerification(data.verification);
+        if (preview) {
+          const storageNotice = root.querySelector<HTMLElement>("[data-vq-storage]");
+          if (storageNotice) storageNotice.hidden = true;
+        }
+        update();
       })
       .catch(() => {});
   }
@@ -507,14 +649,16 @@ const { bookingHref, contactHref } = Astro.props;
   .vq-chatbot[hidden],
   .vq-panel[hidden],
   .vq-welcome[hidden],
-  .vq-consent[hidden] {
+  .vq-typing[hidden],
+  .vq-status[hidden],
+  .vq-verification[hidden] {
     display: none !important;
   }
   .vq-chatbot {
     position: fixed;
     right: 24px;
     bottom: 24px;
-    z-index: 998;
+    z-index: 1100;
     font-family: var(--font-body, Arial, sans-serif);
     color: #121a22;
     line-height: 1.5;
@@ -522,26 +666,44 @@ const { bookingHref, contactHref } = Astro.props;
   .vq-launcher {
     display: flex;
     align-items: center;
-    gap: 9px;
-    border: 0;
-    border-radius: 28px;
-    background: #b82227;
-    color: #fff !important;
-    padding: 12px 20px;
-    min-height: 48px;
-    box-shadow: 0 6px 24px #11192244;
-    font-weight: 800;
-    font-size: 14px;
+    gap: 10px;
+    border: 1px solid #e1e4e8;
+    border-radius: 18px;
+    background: #fff;
+    color: #1c2633 !important;
+    padding: 9px 13px 9px 9px;
+    min-height: 60px;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 4px 8px #17212f08, 0 12px 32px #17212f1a;
+    transition: box-shadow 180ms ease, border-color 180ms ease;
   }
   .vq-launcher:hover {
-    background: #9e1c22;
+    border-color: #c7a7a9;
+    box-shadow: 0 6px 12px #17212f0a, 0 14px 36px #17212f24;
   }
+  .vq-launcher-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    color: #fff;
+    background: #b82227;
+    box-shadow: inset 0 1px 0 #ffffff26;
+  }
+  .vq-launcher-copy { display: grid; gap: 2px; }
+  .vq-launcher-copy strong { font-size: 14px; font-weight: 700; line-height: 1.3; }
+  .vq-launcher-copy > span { font-size: 11px; font-weight: 500; color: #667180; line-height: 1.3; }
+  .vq-launcher-chevron { flex: none; margin-left: 2px; color: #697586; transition: transform 180ms ease; }
+  .vq-launcher[aria-expanded="true"] .vq-launcher-chevron { transform: rotate(180deg); }
   .vq-panel {
     position: absolute;
     right: 0;
-    bottom: 62px;
+    bottom: 72px;
     width: min(440px, calc(100vw - 32px));
-    height: min(710px, calc(100dvh - 105px));
+    height: min(710px, calc(100dvh - 115px));
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -566,6 +728,7 @@ const { bookingHref, contactHref } = Astro.props;
     border-radius: 8px;
     width: 40px;
     height: 40px;
+    flex: none;
     font-weight: 900;
     letter-spacing: -0.04em;
   }
@@ -587,13 +750,60 @@ const { bookingHref, contactHref } = Astro.props;
     color: #fff !important;
     border: 0;
     background: transparent;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     flex: none;
     border-radius: 6px;
   }
   .vq-head button:hover {
     background: #ffffff22;
+  }
+  .vq-head .vq-new {
+    width: auto;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    border: 1px solid #ffffff66;
+    background: #ffffff12;
+    border-radius: 8px;
+  }
+  .vq-chatbot :is(button, textarea) { font-family: inherit; }
+  .vq-head button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .vq-typing {
+    align-self: flex-start;
+    flex-shrink: 0;
+    background: #fff;
+    border: 1px solid #dfe3e5;
+    border-radius: 14px 14px 14px 4px;
+    padding: 16px;
+  }
+  .vq-typing-dots { display: flex; gap: 5px; align-items: center; height: 14px; }
+  .vq-typing-dots span {
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #808791;
+    animation: vq-messenger-dot 1.35s ease-in-out infinite;
+  }
+  .vq-typing-dots span:nth-child(2) { animation-delay: .15s; }
+  .vq-typing-dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes vq-messenger-dot {
+    0%, 60%, 100% { transform: translateY(0); opacity: .45; }
+    30% { transform: translateY(-5px); opacity: 1; }
+  }
+  @keyframes vq-typing-fade {
+    0%, 60%, 100% { opacity: .35; }
+    30% { opacity: 1; }
+  }
+  .vq-sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+
+  @media (max-width: 375px) {
+    .vq-mark { display: none; }
   }
   .vq-log {
     flex: 1;
@@ -625,11 +835,13 @@ const { bookingHref, contactHref } = Astro.props;
     margin: 0 0 14px;
     color: #4f5b65;
   }
+  [data-vq-popular][hidden] { display: none; }
+  .vq-welcome .vq-popular-title { font-size: 11px; font-weight: 700; margin: 16px 0 8px; color: #67717e; }
   .vq-prompts {
     display: grid;
     gap: 7px;
   }
-  .vq-prompts button {
+  .vq-prompts :global(button) {
     padding: 10px 12px;
     text-align: left;
     background: #fff;
@@ -670,20 +882,11 @@ const { bookingHref, contactHref } = Astro.props;
     background: #fff;
     flex-shrink: 0;
   }
-  .vq-notice,
   .vq-status {
     font-size: 11px;
     color: #56636e;
     margin: 3px 0 6px;
     line-height: 1.45;
-  }
-  .vq-consent {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    font-size: 11px;
-    color: #343f49;
-    margin: 3px 0;
   }
   .vq-verification {
     max-width: 100%;
@@ -719,9 +922,9 @@ const { bookingHref, contactHref } = Astro.props;
     cursor: not-allowed;
   }
   .vq-status {
-    min-height: 1em;
     color: #9b2124;
   }
+  .vq-status:empty { display: none; }
   .vq-chatbot :is(button, a, textarea, input):focus-visible {
     outline: 3px solid #1263ab;
     outline-offset: 2px;
@@ -780,7 +983,7 @@ const { bookingHref, contactHref } = Astro.props;
       right: 12px;
     }
     .vq-panel {
-      height: min(650px, calc(100dvh - 148px));
+      height: min(650px, calc(100dvh - 158px));
     }
   }
   @media (max-width: 480px) {
@@ -791,12 +994,7 @@ const { bookingHref, contactHref } = Astro.props;
     .vq-panel {
       right: 0;
       width: calc(100vw - 20px);
-      height: min(640px, calc(100dvh - 130px));
-      bottom: 55px;
-    }
-    .vq-launcher {
-      padding: 10px 15px;
-      min-height: 44px;
+      height: min(640px, calc(100dvh - 140px));
     }
     .vq-log {
       padding: 10px;
@@ -810,15 +1008,44 @@ const { bookingHref, contactHref } = Astro.props;
     .vq-actions {
       padding: 5px 9px;
     }
-    .vq-notice {
-      font-size: 10px;
-    }
   }
   @media (prefers-reduced-motion: reduce) {
     .vq-chatbot * {
       scroll-behavior: auto !important;
       transition: none !important;
       animation: none !important;
+    }
+    /* Keep the pending state visible without movement for reduced-motion users. */
+    .vq-chatbot .vq-typing-dots span {
+      animation: vq-typing-fade 1.8s ease-in-out infinite !important;
+      transform: none !important;
+    }
+    .vq-chatbot .vq-typing-dots span:nth-child(2) { animation-delay: .2s !important; }
+    .vq-chatbot .vq-typing-dots span:nth-child(3) { animation-delay: .4s !important; }
+  }
+  /* Keep the review label visible in short viewports and preserve a scrollable log. */
+  .vq-title span {
+    overflow-wrap: anywhere;
+  }
+  .vq-actions {
+    flex-shrink: 0;
+  }
+  .vq-head button {
+    flex-shrink: 0;
+  }
+  @media (max-width: 360px) {
+    .vq-head {
+      gap: 6px;
+    }
+    .vq-mark {
+      width: 32px;
+      height: 32px;
+    }
+    .vq-title strong {
+      font-size: 14px;
+    }
+    .vq-title span {
+      font-size: 11px;
     }
   }
 </style>

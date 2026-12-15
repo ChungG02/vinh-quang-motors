@@ -80,6 +80,17 @@ try {
   check('IP throttling enforced', (await send(form('contact', { phone: '0910000099' }), { ip: fixedIp })).status === 429);
   check('no raw IP saved; pending workflow', db.prepare('SELECT COUNT(*) AS n FROM vq_customer_requests WHERE length(ip_digest)=64 AND status=\'pending\'').get().n === count());
   check('response does not expose personal data', !JSON.stringify(a.body).includes(appointment.phone) && !JSON.stringify(a.body).includes(appointment.name) && a.headers.get('cache-control') === 'no-store');
+  globalThis.__vqFixtureEnv.VQ_FORM_BOOKING_WINDOW_DAYS = '30';
+  db.prepare('UPDATE vq_customer_form_policy SET calendar_valid_through=NULL WHERE id=1').run();
+  const rolling = await (await GET({})).json();
+  check('rolling calendar enables booking without fixed expiry', rolling.enabled && rolling.validThrough === addDays(today, 30));
+  check('rolling calendar still excludes Sunday', !!config.appointmentError(sunday, rolling, today));
+  check('rolling calendar still excludes configured holidays', !!config.appointmentError(holiday, rolling, today));
+  check('rolling calendar rejects day 31', !!config.appointmentError(addDays(today,31), rolling,today));
+  const rollingRequest = await send(form('appointment', {phone:'0000000003'}));
+  check('rolling calendar appointment persists', rollingRequest.status === 201);
+  delete globalThis.__vqFixtureEnv.VQ_FORM_BOOKING_WINDOW_DAYS;
+  check('without rolling configuration missing calendar fails closed', (await (await GET({})).json()).validThrough === null);
   const route = await readFile(resolve(root, 'src/pages/pages/[slug].astro'), 'utf8');
   check('FUNC-004 direct-access guard in source', route.includes('requestedSlug === "da-gui-cau-hoi-thanh-cong"') && route.includes('status: 303') && route.includes('"X-Robots-Tag": "noindex, nofollow"'));
   console.log('PASS: local API/SQL integration only; NOT a Cloudflare staging/production or full Astro build result.');

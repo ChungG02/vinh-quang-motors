@@ -44,7 +44,8 @@ export async function answerQuestionWithCache(
     instructionHash,
     generation: env.CHATBOT_ANSWER_CACHE_GENERATION ?? "1",
     mode,
-    knowledge: () => readKnowledgeVersion(env.DB),
+    knowledge: () =>
+      readKnowledgeVersion(env.DB, env.CHATBOT_ALLOW_PARTIAL_INDEX === "true"),
     generate,
   });
 }

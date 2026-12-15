@@ -4,6 +4,9 @@
   "main": "./src/worker.ts",
   "compatibility_date": "2026-02-24",
   "compatibility_flags": ["nodejs_compat"],
+  // Keep HTTP execution near Singapore: Gemini rejected the default edge
+  // location with LOCATION_NOT_SUPPORTED. This does not pin cron execution.
+  "placement": { "region": "aws:ap-southeast-1" },
   "d1_databases": [
     {
       "binding": "DB",
@@ -29,17 +32,21 @@
     },
   ],
   "vars": {
+    "VQ_FORM_BOOKING_WINDOW_DAYS": "30",
     "EMDASH_SITE_URL": "https://vinhquang.chungg02.workers.dev",
-    "CHATBOT_ENABLED": "false",
-    "CHATBOT_SYNC_ENABLED": "false",
-    "CHATBOT_MODEL": "gemini-4-hydrogen",
-    "CHATBOT_THINKING_LEVEL": "medium",
-    "CHATBOT_TURNSTILE_SITE_KEY": "",
-    "CHATBOT_SAVE_HISTORY": "false",
+    // Serve the indexed corpus while background indexing continues.
+    "CHATBOT_ENABLED": "true",
+    "CHATBOT_ALLOW_PARTIAL_INDEX": "true",
+    "CHATBOT_SYNC_ENABLED": "true",
+    "CHATBOT_MODEL": "gemini-3.5-flash",
+    "CHATBOT_THINKING_LEVEL": "low",
+    "CHATBOT_TURNSTILE_SITE_KEY": "0x4AAAAAAGqh90SYhxuUp8xz",
+    "CHATBOT_SAVE_HISTORY": "true",
     "CHATBOT_RETENTION_DAYS": "30",
     "CHATBOT_DAILY_LIMIT": "200",
     "CHATBOT_ANSWER_CACHE_ENABLED": "true",
     "CHATBOT_ANSWER_CACHE_GENERATION": "1",
+    "CHATBOT_PREVIEW_ENABLED": "true",
   },
   "vectorize": [
     {

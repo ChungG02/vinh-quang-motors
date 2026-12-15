@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { MAX_REQUEST_BYTES, RequestValidationError, validDate, vietnamToday, validateCustomerRequest, type RequestPolicy } from "@site/config/customer-requests";
 
 export const prerender = false;
-const runtime = env as unknown as { DB: D1Database; VQ_FORM_HMAC_KEY?: string };
+const runtime = env as unknown as { DB: D1Database; VQ_FORM_HMAC_KEY?: string; VQ_FORM_BOOKING_WINDOW_DAYS?: string };
 const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "X-Content-Type-Options": "nosniff" };
 const json = (body: object, status = 200) => new Response(JSON.stringify(body), { status, headers });
 const unavailable = () => json({ ok: false, message: "Hệ thống tiếp nhận chưa sẵn sàng. Vui lòng liên hệ trực tiếp với xưởng." }, 503);
@@ -13,8 +13,13 @@ async function readPolicy(): Promise<RequestPolicy> {
   const row = await runtime.DB.prepare("SELECT enabled, calendar_valid_through, closed_dates_json FROM vq_customer_form_policy WHERE id = 1").first<{ enabled: number; calendar_valid_through: string | null; closed_dates_json: string }>();
   if (!row) return { enabled: false, validThrough: null, closedDates: [] };
   const dates: unknown = JSON.parse(row.closed_dates_json);
-  const calendarValid = Array.isArray(dates) && dates.every(d => typeof d === "string" && validDate(d)) && !!row.calendar_valid_through && validDate(row.calendar_valid_through);
-  return { enabled: row.enabled === 1 && (runtime.VQ_FORM_HMAC_KEY?.length ?? 0) >= 32, validThrough: calendarValid ? row.calendar_valid_through : null, closedDates: calendarValid ? dates as string[] : [] };
+  const datesValid = Array.isArray(dates) && dates.every(d => typeof d === "string" && validDate(d));
+  const days = Number(runtime.VQ_FORM_BOOKING_WINDOW_DAYS);
+  const rollingWindow = Number.isInteger(days) && days >= 1 && days <= 90;
+  const validThrough = rollingWindow
+    ? new Date(Date.parse(vietnamToday() + "T00:00:00Z") + days * 86400_000).toISOString().slice(0, 10)
+    : row.calendar_valid_through && validDate(row.calendar_valid_through) ? row.calendar_valid_through : null;
+  return { enabled: row.enabled === 1 && (runtime.VQ_FORM_HMAC_KEY?.length ?? 0) >= 32, validThrough: datesValid ? validThrough : null, closedDates: datesValid ? dates as string[] : [] };
 }
 async function digest(key: CryptoKey, text: string) {
   const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(text)));

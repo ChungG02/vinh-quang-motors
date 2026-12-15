@@ -1,6 +1,9 @@
 import type { ScheduledChatbotBindings } from "./scheduled-sync";
 export interface VQChatbotEnv extends ScheduledChatbotBindings {
   CHATBOT_ENABLED?: string;
+  CHATBOT_ALLOW_PARTIAL_INDEX?: string;
+  CHATBOT_PREVIEW_ENABLED?: string;
+  CHATBOT_PREVIEW_TOKEN?: string;
   CHATBOT_MODEL?: string;
   CHATBOT_THINKING_LEVEL?: string;
   CHATBOT_TURNSTILE_SITE_KEY?: string;
@@ -118,7 +121,17 @@ export async function reservePublicBudget(env: VQChatbotEnv): Promise<boolean> {
     .first<{ used: number }>();
   return !!row;
 }
-export async function initialIndexReady(env: VQChatbotEnv): Promise<boolean> {
+export async function initialIndexReady(
+  env: VQChatbotEnv,
+  allowPartial = false,
+): Promise<boolean> {
+  // The route explicitly opts in for internal preview or an approved partial launch.
+  if (allowPartial) {
+    const chunk = await env.DB.prepare(
+      `SELECT chunk_id FROM chatbot_chunks WHERE locale='vi' LIMIT 1`,
+    ).first();
+    return !!chunk;
+  }
   const row = await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM chatbot_sync_cursors WHERE locale='vi' AND cycle_count>0`,
   ).first<{ n: number }>();

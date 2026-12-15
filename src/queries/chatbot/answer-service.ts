@@ -188,6 +188,15 @@ export async function answerQuestion(
         : {}),
     };
   } catch (error) {
+    const providerFailure =
+      error instanceof Error
+        ? /^Gemini generation HTTP (\d{3})(?: \(([A-Z_]+)\))?$/.exec(error.message)
+        : null;
+    const status = providerFailure?.[1];
+    const reason = providerFailure?.[2];
+    const timedOut =
+      error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError");
     await recordChatbotModelUsage(env.DB, {
       question: safeQuestion,
       model,
@@ -197,12 +206,52 @@ export async function answerQuestion(
       usageComplete: false,
       durationMs: Date.now() - start,
       status: "fallback",
-      finishReason: null,
+      finishReason: status
+        ? `HTTP_${status}${reason ? `_${reason}` : ""}`
+        : timedOut
+          ? "TIMEOUT"
+          : "INVALID_RESPONSE",
       attemptCount: 1,
-      timedOut: error instanceof Error && error.name === "TimeoutError",
+      timedOut,
       truncated: false,
       sourceCount: 0,
     }).catch(() => {});
+    // Keep navigation to verified public evidence available during a provider
+    // outage. This is explicitly incomplete, never a generated/cached answer.
+    if (timedOut || status === "429" || (status && Number(status) >= 500)) {
+      const links = sources
+        .slice(0, 3)
+        .map(({ id, title, url, collection, heading }) => ({
+          id,
+          title,
+          url,
+          collection,
+          heading,
+        }));
+      const safety =
+        mode === "safety_critical"
+          ? "Nếu xe có dấu hiệu mất an toàn, hãy dừng xe ở nơi an toàn và liên hệ cứu hộ; không tiếp tục chạy để thử lỗi.\n\n"
+          : "";
+      return {
+        answer:
+          safety +
+          "Dịch vụ AI đang tạm gián đoạn nên tôi chưa thể phân tích câu hỏi. " +
+          (links.length
+            ? "Bạn có thể tham khảo các tài liệu liên quan trên website:\n" +
+              links
+                .map(
+                  (s) => `- ${s.title.replace(/[\r\n\[\]]/g, " ")} [${s.id}]`,
+                )
+                .join("\n") +
+              "\n\nVui lòng thử lại sau hoặc chọn Liên hệ xưởng bên dưới."
+            : "Vui lòng thử lại sau hoặc chọn Liên hệ xưởng bên dưới."),
+        sources: links,
+        model: "source-links",
+        mode,
+        degraded: true,
+        incomplete: true,
+      };
+    }
     throw error;
   }
 }

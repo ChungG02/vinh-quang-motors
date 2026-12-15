@@ -8,11 +8,7 @@ const DAY = 24 * HOUR;
 const MAX_VALUE = 64_000;
 export type CacheStatus = "HIT" | "MISS" | "BYPASS";
 export type CacheTopic =
-  | "general"
-  | "maintenance"
-  | "product"
-  | "service"
-  | "warranty";
+  "general" | "maintenance" | "product" | "service" | "warranty";
 export interface CachePolicy {
   question: string;
   topic: CacheTopic;
@@ -79,6 +75,7 @@ const TOPICS: Record<
   service: {
     ttl: DAY,
     questions: [
+      "Vinh Quang có những dịch vụ sửa chữa nào",
       "Vinh Quang có những dịch vụ gì",
       "Vinh Quang cung cấp những dịch vụ gì",
       "Vinh Quang có những dịch vụ nào",
@@ -92,12 +89,16 @@ const TOPICS: Record<
   warranty: {
     ttl: HOUR,
     questions: [
+      "Chính sách bảo hành sửa chữa hiện nay như thế nào",
       "Chính sách bảo hành của Vinh Quang là gì",
       "Chính sách bảo hành sửa chữa của Vinh Quang như thế nào",
       "Điều kiện bảo hành tại Vinh Quang là gì",
     ],
   },
 };
+export const PUBLIC_FAQ_QUESTIONS = Object.values(TOPICS).flatMap(
+  (topic) => topic.questions,
+);
 /** Do not fold Vietnamese accents, strip numbers, or conflate punctuation. */
 export function normalizeCacheQuestion(question: string): string {
   return question

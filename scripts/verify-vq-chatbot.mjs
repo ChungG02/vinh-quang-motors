@@ -120,17 +120,15 @@ const insert = (c, id, slug, data, status = "published", locale = "vi") => {
   sqlite
     .prepare("INSERT INTO revisions VALUES(?,?,?,?)")
     .run(id + "-live", id, c, JSON.stringify(data));
-  sqlite
-    .prepare("INSERT INTO revisions VALUES(?,?,?,?)")
-    .run(
-      id + "-draft",
-      id,
-      c,
-      JSON.stringify({
-        title: "Bí mật draft",
-        content: [block("PRIVATE_DRAFT")],
-      }),
-    );
+  sqlite.prepare("INSERT INTO revisions VALUES(?,?,?,?)").run(
+    id + "-draft",
+    id,
+    c,
+    JSON.stringify({
+      title: "Bí mật draft",
+      content: [block("PRIVATE_DRAFT")],
+    }),
+  );
 };
 insert("pages", "pg1", "bao-hanh-sua-chua", {
   title: "Bảo hành",
@@ -217,14 +215,26 @@ const origFetch = globalThis.fetch;
 let generatedPayload;
 let providerCalls = 0;
 let embeddingCalls = 0;
+let embeddingStatus = 200;
+let generationStatus = 200;
 globalThis.fetch = async (url, opts) => {
   const u = String(url);
   if (u.endsWith(":embedContent")) {
     embeddingCalls++;
+    if (embeddingStatus !== 200)
+      return Response.json(
+        { error: { status: "RESOURCE_EXHAUSTED" } },
+        { status: embeddingStatus, headers: { "retry-after": "1200" } },
+      );
     return Response.json({ embedding: { values: Array(768).fill(0.1) } });
   }
   if (u.endsWith(":generateContent")) {
     providerCalls++;
+    if (generationStatus !== 200)
+      return Response.json(
+        { error: { status: "UNAVAILABLE" } },
+        { status: generationStatus },
+      );
     generatedPayload = JSON.parse(opts.body);
     return Response.json({
       modelVersion: "gemini-4-hydrogen",
@@ -513,6 +523,114 @@ try {
       assert.equal(providerCalls, 1);
     },
   );
+  await check(
+    "embedding quota exhausted still answers with FTS and official evidence",
+    async () => {
+      embeddingStatus = 429;
+      try {
+        const result = await answerQuestion(
+          env,
+          "Bảo hành sửa chữa bao lâu?",
+          [],
+          true,
+        );
+        assert.equal(result.degraded, true);
+        assert.match(result.answer, /6 tháng/);
+        assert(result.sources.length > 0);
+        assert.equal(result.benchmark.retrieval.vectorMatches, 0);
+        assert(result.benchmark.retrieval.keywordMatches > 0);
+      } finally {
+        embeddingStatus = 200;
+      }
+    },
+  );
+  await check(
+    "provider diagnostics only expose allowlisted reasons",
+    async () => {
+      const { providerErrorReason } = await import(q + "provider-error.ts");
+      assert.equal(
+        await providerErrorReason(
+          Response.json({
+            error: {
+              details: [{ reason: "API_KEY_INVALID" }],
+              message: "secret input",
+            },
+          }),
+        ),
+        "API_KEY_INVALID",
+      );
+      assert.equal(
+        await providerErrorReason(
+          Response.json({ error: { details: [{ reason: "secret input" }] } }),
+        ),
+        null,
+      );
+      assert.equal(
+        await providerErrorReason(new Response("upstream html")),
+        null,
+      );
+      assert.equal(
+        await providerErrorReason(
+          Response.json({
+            error: {
+              status: "FAILED_PRECONDITION",
+              message:
+                "User location is not supported for the API use. secret input",
+            },
+          }),
+        ),
+        "LOCATION_NOT_SUPPORTED",
+      );
+      assert.equal(
+        await providerErrorReason(
+          Response.json({
+            error: {
+              status: "INVALID_ARGUMENT",
+              message: "secret input",
+            },
+          }),
+        ),
+        "INVALID_ARGUMENT",
+      );
+    },
+  );
+  await check(
+    "provider outage returns explicitly incomplete source links, not an AI answer",
+    async () => {
+      for (const status of [429, 503]) {
+        generationStatus = status;
+        try {
+          const result = await answerQuestion(
+            env,
+            "Bảo hành sửa chữa bao lâu?",
+            [],
+          );
+          assert.equal(result.incomplete, true);
+          assert.equal(result.degraded, true);
+          assert.equal(result.model, "source-links");
+          assert.match(result.answer, /tạm gián đoạn/);
+          assert(result.sources.length > 0);
+          assert(!result.answer.includes("6 tháng"));
+          assert(
+            result.sources.every((s) => s.url.startsWith(env.EMDASH_SITE_URL)),
+          );
+        } finally {
+          generationStatus = 200;
+        }
+      }
+    },
+  );
+  await check("invalid credentials still fail explicitly", async () => {
+    generationStatus = 400;
+    try {
+      await assert.rejects(
+        () => answerQuestion(env, "Bảo hành?", []),
+        /Gemini generation HTTP 400/,
+      );
+    } finally {
+      generationStatus = 200;
+    }
+  });
   await check("unknown citation rejected, no arbitrary URL", () => {
     const source = {
       id: 1,
@@ -537,6 +655,8 @@ try {
     );
   });
   await check("model allowlist", () => {
+    assert.equal(resolveModel(undefined), "gemini-3.5-flash");
+    assert.equal(resolveModel("gemini-3.5-flash"), "gemini-3.5-flash");
     assert.equal(resolveModel("gemini-3.8-flash"), "gemini-3.8-flash");
     assert.equal(
       resolveModel("gemini-3.5-flash-lite"),
@@ -722,6 +842,43 @@ try {
         33,
       );
       assert(maxBoundParameters <= 100);
+    },
+  );
+  await check(
+    "scheduled quota failure preserves cursor and honors Retry-After",
+    async () => {
+      const { runScheduledChatbotSync } = await import(q + "scheduled-sync.ts");
+      insert("posts", "po4", "quota-fixture", {
+        title: "Quota fixture",
+        content: [block("New index text")],
+      });
+      sqlite.exec(
+        "UPDATE chatbot_sync_cursors SET next_run_at=datetime('now','+1 day'),lease_until=NULL",
+      );
+      sqlite.exec(
+        "UPDATE chatbot_sync_cursors SET after_id='po3',chunk_offset=0,next_run_at=datetime('now','-1 minute') WHERE collection='posts'",
+      );
+      embeddingStatus = 429;
+      try {
+        await runScheduledChatbotSync(env, {
+          origin: env.EMDASH_SITE_URL,
+          batches: 1,
+          sourcePath: (_locale, collection, slug) =>
+            publicSourcePath(collection, slug),
+        });
+        const row = sqlite
+          .prepare(
+            "SELECT after_id,chunk_offset,last_error,lease_until,unixepoch(next_run_at)-unixepoch('now') AS delay FROM chatbot_sync_cursors WHERE collection='posts'",
+          )
+          .get();
+        assert.equal(row.after_id, "po3");
+        assert.equal(row.chunk_offset, 0);
+        assert.equal(row.lease_until, null);
+        assert.match(row.last_error, /429/);
+        assert(row.delay >= 1190 && row.delay <= 1200);
+      } finally {
+        embeddingStatus = 200;
+      }
     },
   );
   console.log(

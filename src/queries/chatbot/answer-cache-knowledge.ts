@@ -33,7 +33,9 @@ export function collectionSnapshotSQL(collection: Collection): string {
  */
 export async function readKnowledgeVersion(
   db: D1Database,
+  allowPartial = false,
 ): Promise<string | null> {
+  if (allowPartial) return readPartialKnowledgeVersion(db);
   const sql = [CURSOR_SNAPSHOT_SQL, ...COLLECTIONS.map(collectionSnapshotSQL)];
   const results = await db.batch<SnapshotRow>(sql.map((s) => db.prepare(s)));
   if (
@@ -57,4 +59,43 @@ export async function readKnowledgeVersion(
     return null;
   if (rows.slice(1).every((r) => r.n === 0)) return null;
   return sha256(JSON.stringify(rows.map((r) => [r.n, r.fingerprint ?? ""])));
+}
+
+/** Partial-index cache uses both the published graph and every indexed chunk.
+ * A changed/additional/deleted chunk invalidates the key. Active sync leases
+ * bypass cache; five-minute epochs also bound Vectorize propagation staleness.
+ */
+async function readPartialKnowledgeVersion(
+  db: D1Database,
+): Promise<string | null> {
+  const sql = [
+    `SELECT COUNT(*) AS n, 0 AS missing, group_concat(collection,'|') AS fingerprint
+     FROM (SELECT collection FROM chatbot_sync_cursors WHERE locale='vi'
+       AND collection IN ('pages','posts','products','services')
+       AND (lease_until IS NULL OR lease_until<=datetime('now')) ORDER BY collection)`,
+    ...COLLECTIONS.map(collectionSnapshotSQL),
+    `SELECT COUNT(*) AS n, 0 AS missing,
+       group_concat(json_array(chunk_id,content_hash,source_revision_id,updated_at),'|') AS fingerprint
+     FROM (SELECT chunk_id,content_hash,source_revision_id,updated_at FROM chatbot_chunks
+       WHERE locale='vi' ORDER BY chunk_id)`,
+  ];
+  const results = await db.batch<SnapshotRow>(sql.map((s) => db.prepare(s)));
+  if (
+    results.length !== sql.length ||
+    results.some((r) => !r.success || r.results.length !== 1)
+  )
+    return null;
+  const rows = results.map((r) => r.results[0]);
+  if (
+    rows[0].n !== 4 ||
+    rows.at(-1)!.n === 0 ||
+    rows.some(
+      (r) =>
+        !Number.isSafeInteger(r.n) || r.n < 0 || (r.n > 0 && !r.fingerprint),
+    )
+  )
+    return null;
+  return sha256(
+    JSON.stringify(["partial-v1", Math.floor(Date.now() / 300000), rows]),
+  );
 }
