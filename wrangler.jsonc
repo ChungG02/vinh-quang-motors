@@ -7,6 +7,7 @@
   // Keep HTTP execution near Singapore: Gemini rejected the default edge
   // location with LOCATION_NOT_SUPPORTED. This does not pin cron execution.
   "placement": { "region": "aws:ap-southeast-1" },
+  "services": [{ "binding": "SMART_RESCUE", "service": "vinhquang-smart-rescue" }],
   "d1_databases": [
     {
       "binding": "DB",
@@ -32,6 +33,7 @@
     },
   ],
   "vars": {
+    "VQ_RESCUE_ENABLED": "true",
     "VQ_FORM_BOOKING_WINDOW_DAYS": "30",
     "EMDASH_SITE_URL": "https://vinhquang.chungg02.workers.dev",
     // Serve the indexed corpus while background indexing continues.

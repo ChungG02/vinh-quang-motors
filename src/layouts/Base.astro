@@ -33,6 +33,9 @@ import SiteHeader from "@site/shell/SiteHeader.astro";
 import type { LocalizedWidgetData } from "@site/shell/shell-contract";
 import SiteFooter from "@site/shell/SiteFooter.astro";
 import VinhQuangChatbot from "@site/components/VinhQuangChatbot.astro";
+import SmartRescue from "@site/components/smart-rescue/CustomerRescue.jsx";
+import { env as rescueEnv } from "cloudflare:workers";
+const rescueEnabled = (rescueEnv as unknown as { VQ_RESCUE_ENABLED?: string }).VQ_RESCUE_ENABLED === "true";
 import "../styles/tokens.css";
 import "../styles/theme.css";
 
@@ -513,6 +516,7 @@ const currentPath = content?.collection === "pages" && legacyPublicPath
         />
       )
     }
+    {rescueEnabled && <SmartRescue client:only="react" apiBase="/api/rescue" demo={true} />}
     <EmDashBodyEnd page={pageCtx} />
   </body>
 </html>
