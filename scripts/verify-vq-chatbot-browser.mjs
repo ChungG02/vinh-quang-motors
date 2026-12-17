@@ -129,6 +129,20 @@ try {
       () => !document.querySelector("[data-vq-send]").disabled,
     );
     assert.equal(posts, 0, "no question sent yet");
+    const questionInput = page.locator("[data-vq-question]");
+    const promptText = await questionInput.inputValue();
+    await questionInput.press("Shift+Enter");
+    assert((await questionInput.inputValue()).includes("\n"), "Shift+Enter inserts a newline");
+    await questionInput.fill(promptText);
+    await questionInput.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    await questionInput.dispatchEvent("compositionstart");
+    await questionInput.dispatchEvent("keydown", { key: "Enter" });
+    await questionInput.evaluate((el) => {
+      el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    assert.equal(posts, 0, "IME confirmation must not submit, including compositionend before Enter");
+    await page.clock.fastForward(1);
     assert(await page.locator("[data-vq-turnstile]").isVisible());
     await page.clock.fastForward(4000);
     assert(await page.locator("[data-vq-turnstile]").isVisible(), "success remains visible before 5 seconds");
@@ -150,7 +164,7 @@ try {
       `panel fits ${width}`,
     );
     assert(box.y >= -1 && box.y + box.height <= 901, "panel fits height");
-    await page.locator("[data-vq-send]").click();
+    await questionInput.press("Enter");
     assert.equal(await page.locator("[data-vq-typing]").isVisible(), true);
     assert.equal(await page.locator(".vq-typing-dots span").count(), 3);
     const bubble = page.locator(".vq-typing-dots span").first();

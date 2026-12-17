@@ -77,6 +77,8 @@ These prove TypeScript/Astro/build compatibility for the checked source and inst
 
 A successful build is not a runtime correctness claim.
 
+Collection sitemap checks must follow every matching child sitemap advertised by `/sitemap.xml`. EmDash paginates large collections; absence from the first child sitemap alone does not prove a published entry is missing. Verify expected public URLs and reject compatibility URLs across all advertised pages, checking each response's status and XML shape.
+
 ## Runtime smoke
 
 Start the local application first:

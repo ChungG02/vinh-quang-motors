@@ -9,10 +9,19 @@ import {
   purgeHistory,
   type VQChatbotEnv,
 } from "@queries/chatbot";
+import { routeWordPressRequest } from "@site/config/wordpress-routing";
 export { PluginBridge };
 const emdashScheduled = createScheduledHandler();
 export default {
   ...handler,
+  fetch(request, env, context) {
+    const siteUrl = (env as { EMDASH_SITE_URL?: string }).EMDASH_SITE_URL;
+    return routeWordPressRequest(
+      request,
+      (forwarded) => handler.fetch(forwarded, env, context),
+      siteUrl,
+    );
+  },
   scheduled(controller, env, context) {
     emdashScheduled(controller, env, context);
     const e = env as unknown as VQChatbotEnv;

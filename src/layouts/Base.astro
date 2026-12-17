@@ -28,6 +28,7 @@ import {
   liveSearchRouteMapFor,
   localizePublicHref,
 } from "@site/config/url-policy";
+import { mappedPublicPath } from "@site/config/wordpress-permalinks";
 import SiteHeader from "@site/shell/SiteHeader.astro";
 import type { LocalizedWidgetData } from "@site/shell/shell-contract";
 import SiteFooter from "@site/shell/SiteFooter.astro";
@@ -300,14 +301,26 @@ const footerPartnerNames = preferredPartnerNames
   )
   .filter((name): name is string => Boolean(name));
 
+// The Worker internally serves the CMS detail route. SEO must describe the
+// public WordPress permalink, not the internal route or the old site's host.
+// Use the request route rather than content.slug: several service views share
+// the same backing Page but have their own public URL.
+const legacyPublicPath = content && locale === "vi" && locale === DEFAULT_SITE_LOCALE
+  ? mappedPublicPath(Astro.url.pathname)
+  : undefined;
+const publicPageUrl = legacyPublicPath
+  ? new URL(legacyPublicPath, Astro.url.origin)
+  : Astro.url;
+if (legacyPublicPath) publicPageUrl.search = Astro.url.search;
+
 const pageCtx = createPublicPageContext({
-  Astro,
+  Astro: { url: publicPageUrl, currentLocale: Astro.currentLocale },
   kind: content ? "content" : "custom",
   pageType: type,
   title: fullTitle,
   pageTitle: pageTitle ?? title,
   description,
-  canonical,
+  canonical: legacyPublicPath ? new URL(legacyPublicPath, Astro.url.origin).href : canonical,
   image,
   content,
   seo: { ogImage: image, robots },
@@ -427,7 +440,9 @@ if (content && SITE_LOCALES.length > 1) {
 }
 
 const isLoggedIn = !!Astro.locals.user;
-const currentPath = Astro.url.pathname;
+const currentPath = content?.collection === "pages" && legacyPublicPath
+  ? legacyPublicPath
+  : Astro.url.pathname;
 ---
 
 <!doctype html>

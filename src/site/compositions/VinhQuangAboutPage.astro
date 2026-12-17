@@ -147,7 +147,7 @@ const {
               {equipment.map((item) => (
                 <article class="equipment-card">
                   <figure>
-                    <Image image={item.image} />
+                    <Image image={item.image} alt={item.title} />
                   </figure>
                   <h3>{item.title}</h3>
                   {item.description && <p>{item.description}</p>}
